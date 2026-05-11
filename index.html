@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bigben Group EMR — Trip OPEX Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root {
+  --bg:#0d1117; --bg2:#161b22; --surface:#1c2333; --surface2:#21262d; --surface3:#2d333b;
+  --border:#30363d; --border2:#3d444d;
+  --blue:#2563eb; --blue-lt:#3b82f6; --blue-bg:#0f1f3d; --blue-dim:rgba(59,130,246,0.15);
+  --text:#f0f6fc; --text-dim:#8b949e; --text-mid:#c9d1d9;
+  --green:#3fb950; --green-bg:#0d2d1a; --green-dim:rgba(63,185,80,0.15);
+  --red:#f85149; --red-bg:#2d0f0f;
+  --yellow:#d29922; --yellow-bg:#2d2000;
+  --orange:#e0884a;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5;}
+
+/* ── NAV ── */
+.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:58px;position:sticky;top:0;z-index:200;}
+.brand{display:flex;align-items:center;gap:10px;}
+.logo{width:34px;height:34px;background:var(--blue);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;flex-shrink:0;}
+.brand-name{font-weight:700;font-size:14px;letter-spacing:-.2px;}
+.brand-sub{font-size:10px;color:var(--text-dim);}
+.tabs{display:flex;gap:2px;}
+.tab{padding:6px 14px;border-radius:6px;font-size:13px;font-weight:500;color:var(--text-dim);background:transparent;border:none;cursor:pointer;transition:all .15s;}
+.tab:hover{background:var(--surface2);color:var(--text);}
+.tab.on{background:var(--blue);color:#fff;}
+
+/* ── PAGES ── */
+.page{display:none;padding:24px;max-width:1380px;margin:0 auto;}
+.page.on{display:block;}
+
+/* ── SECTION LABEL ── */
+.sec{display:flex;align-items:center;gap:10px;margin-bottom:14px;margin-top:26px;}
+.sec:first-child{margin-top:0;}
+.sec h2{font-size:11px;font-weight:600;color:var(--text-dim);letter-spacing:.5px;text-transform:uppercase;white-space:nowrap;}
+.sec .line{flex:1;height:1px;background:var(--border);}
+.flash{font-size:11px;color:var(--green);font-family:'DM Mono',monospace;opacity:0;transition:opacity .3s;margin-left:6px;}
+.flash.on{opacity:1;}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.card-head{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;background:var(--surface2);}
+.card-title{font-size:14px;font-weight:600;}
+.chip{font-size:10px;font-weight:600;letter-spacing:.5px;padding:2px 8px;border-radius:20px;background:var(--blue-bg);color:var(--blue-lt);border:1px solid rgba(59,130,246,.25);}
+.chip.green{background:var(--green-bg);color:var(--green);border-color:rgba(63,185,80,.25);}
+.chip.yellow{background:var(--yellow-bg);color:var(--yellow);border-color:rgba(210,153,34,.25);}
+.card-body{padding:18px;}
+
+/* ── SETTINGS ── */
+.settings-bar{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin-bottom:22px;}
+.sg label{display:block;font-size:11px;font-weight:500;color:var(--text-dim);margin-bottom:5px;}
+.sw{position:relative;}
+.sw .pfx{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-dim);font-size:12px;pointer-events:none;font-family:'DM Mono',monospace;}
+.set-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Mono',monospace;font-size:15px;font-weight:500;padding:7px 10px 7px 26px;transition:border-color .15s;-webkit-appearance:none;}
+.set-input:focus{outline:none;border-color:var(--blue-lt);}
+.set-input::-webkit-inner-spin-button{opacity:0;}
+.sg .sfx{font-size:10px;color:var(--text-dim);margin-top:2px;}
+
+/* ── STATS ROW ── */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:22px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:15px 17px;}
+.stat-val{font-family:'DM Mono',monospace;font-size:22px;font-weight:500;margin-bottom:3px;}
+.stat-val.blue{color:var(--blue-lt);}.stat-val.green{color:var(--green);}.stat-val.yellow{color:var(--yellow);}.stat-val.red{color:var(--red);}
+.stat-lbl{font-size:11px;color:var(--text-dim);}
+
+/* ── CALC GRID ── */
+.calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px;}
+@media(max-width:860px){.calc-grid{grid-template-columns:1fr;}}
+
+/* ── VEH TABS ── */
+.veh-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;}
+.veh-tab{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 6px;text-align:center;cursor:pointer;transition:all .15s;}
+.veh-tab .vi{font-size:20px;margin-bottom:3px;}
+.veh-tab .vl{font-size:11px;font-weight:600;color:var(--text-mid);}
+.veh-tab .vs{font-size:9px;color:var(--text-dim);margin-top:1px;}
+.veh-tab.on{background:var(--blue-bg);border-color:var(--blue-lt);}
+.veh-tab.on .vl{color:var(--blue-lt);}
+.veh-tab:hover:not(.on){border-color:var(--border2);}
+
+/* ── FORM ── */
+.field{margin-bottom:13px;}
+.field label{display:block;font-size:11px;font-weight:500;color:var(--text-dim);margin-bottom:4px;}
+.field select,.field input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Inter',sans-serif;font-size:13px;padding:8px 11px;transition:border-color .15s;-webkit-appearance:none;}
+.field select:focus,.field input:focus{outline:none;border-color:var(--blue-lt);}
+.field select option{background:var(--surface2);}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+/* ── RESULT ── */
+.big-total{text-align:center;padding:18px 14px 14px;background:var(--surface2);border-radius:8px;margin-bottom:13px;border:1px solid var(--border);}
+.bt-label{font-size:10px;font-weight:600;letter-spacing:1.5px;color:var(--text-dim);text-transform:uppercase;margin-bottom:5px;}
+.bt-val{font-family:'DM Mono',monospace;font-size:38px;font-weight:500;color:var(--text);letter-spacing:-2px;line-height:1;}
+.bt-val .peso{font-size:24px;color:var(--text-dim);vertical-align:top;margin-top:5px;display:inline-block;}
+.breakdown{background:var(--surface2);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:11px;}
+.bk-head{padding:7px 13px;font-size:10px;font-weight:600;letter-spacing:1px;color:var(--text-dim);text-transform:uppercase;background:var(--surface3);border-bottom:1px solid var(--border);}
+.brow{display:flex;justify-content:space-between;align-items:center;padding:8px 13px;border-bottom:1px solid var(--border);font-size:13px;}
+.brow:last-child{border-bottom:none;}
+.brow .bl{color:var(--text-mid);display:flex;align-items:center;gap:7px;}
+.brow .bv{font-family:'DM Mono',monospace;font-size:13px;color:var(--text);}
+.brow.tot{background:var(--surface);}
+.brow.tot .bl{font-weight:600;color:var(--text);font-size:14px;}
+.brow.tot .bv{font-size:17px;color:var(--blue-lt);}
+.ni-band{border-radius:8px;padding:10px 13px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.ni-band.profit{background:var(--green-bg);border:1px solid rgba(63,185,80,.3);}
+.ni-band.warn{background:var(--yellow-bg);border:1px solid rgba(210,153,34,.3);}
+.ni-band.loss{background:var(--red-bg);border:1px solid rgba(248,81,73,.3);}
+.ni-band .nl{font-size:12px;font-weight:600;}
+.ni-band.profit .nl{color:var(--green);}.ni-band.warn .nl{color:var(--yellow);}.ni-band.loss .nl{color:var(--red);}
+.ni-band .nv{font-family:'DM Mono',monospace;font-size:15px;}
+.ni-band.profit .nv{color:var(--green);}.ni-band.warn .nv{color:var(--yellow);}.ni-band.loss .nv{color:var(--red);}
+.min-box{background:var(--blue-bg);border:1px solid rgba(59,130,246,.3);border-radius:8px;padding:9px 13px;display:flex;justify-content:space-between;align-items:center;}
+.min-box .ml{font-size:12px;color:var(--blue-lt);}
+.min-box .mv{font-family:'DM Mono',monospace;font-size:15px;color:var(--blue-lt);font-weight:500;}
+.meta-row{display:flex;gap:8px;margin-top:9px;font-size:11px;color:var(--text-dim);}
+
+/* ── TABLES ── */
+.tw{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+th{background:var(--surface3);color:var(--text-dim);font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;padding:9px 15px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:9px 15px;border-bottom:1px solid var(--border);font-size:13px;color:var(--text-dim);white-space:nowrap;}
+td.dc{color:var(--text);font-weight:500;}
+td.mc{font-family:'DM Mono',monospace;}
+td.bc{color:var(--blue-lt);font-family:'DM Mono',monospace;}
+tr:hover td{background:var(--surface2);cursor:pointer;}
+tr.hl td{background:var(--blue-bg)!important;}
+tr.hl td.dc{color:var(--blue-lt);}
+.toll-search{padding:11px 18px;border-bottom:1px solid var(--border);background:var(--surface2);display:flex;gap:10px;align-items:center;}
+.toll-search input{flex:1;background:var(--surface3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;padding:7px 11px;}
+.toll-search input:focus{outline:none;border-color:var(--blue-lt);}
+.etag{font-size:10px;color:var(--text-dim);background:var(--surface3);border:1px solid var(--border);border-radius:6px;padding:5px 10px;white-space:nowrap;font-family:'DM Mono',monospace;}
+.plate-chip{display:inline-block;background:var(--surface3);border:1px solid var(--border2);border-radius:4px;font-family:'DM Mono',monospace;font-size:11px;padding:1px 6px;color:var(--text-mid);}
+.dchip{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;letter-spacing:.2px;}
+.dr{background:rgba(59,130,246,.15);color:var(--blue-lt);border:1px solid rgba(59,130,246,.3);}
+.dg{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3);}
+.sp{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.25);font-family:'DM Mono',monospace;font-size:10px;}
+.sa{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.25);font-family:'DM Mono',monospace;font-size:10px;}
+.gr td{background:var(--surface3)!important;}
+.gr .gv{color:var(--blue-lt);font-family:'DM Mono',monospace;font-size:14px;}
+.flex-sb{display:flex;justify-content:space-between;align-items:center;}
+.print-btn{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);font-size:12px;padding:5px 12px;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s;}
+.print-btn:hover{border-color:var(--blue-lt);color:var(--blue-lt);}
+
+/* ── TOLL CALCULATOR PAGE ── */
+.tc-veh{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 8px;text-align:center;cursor:pointer;transition:all .15s;}
+.tc-veh:hover{border-color:var(--border2);}
+.tc-veh.on{background:var(--blue-bg);border:2px solid var(--blue-lt);}
+.tc-vl{font-size:12px;font-weight:600;color:var(--text-mid);}
+.tc-vs{font-size:10px;color:var(--text-dim);margin-top:2px;}
+.tc-veh.on .tc-vl{color:var(--blue-lt);}
+/* total fee band */
+.tc-total-band{background:var(--blue);border-radius:8px 8px 0 0;padding:22px 20px 18px;text-align:center;}
+.tc-total-band .tt-lbl{font-size:10px;color:rgba(255,255,255,.7);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;}
+.tc-total-band .tt-val{font-family:'DM Mono',monospace;font-size:44px;font-weight:500;color:#fff;letter-spacing:-2px;line-height:1;}
+.tc-total-band .tt-peso{font-size:28px;color:rgba(255,255,255,.7);vertical-align:top;margin-top:7px;display:inline-block;}
+.tc-total-band .tt-sub{font-size:12px;color:rgba(255,255,255,.6);margin-top:5px;}
+/* route track */
+.tc-route-track{display:flex;align-items:center;overflow-x:auto;padding:4px 2px 8px;gap:0;}
+.tc-stop{display:flex;flex-direction:column;align-items:center;flex-shrink:0;}
+.tc-dot{width:9px;height:9px;border-radius:50%;background:var(--blue-lt);}
+.tc-dot.origin{width:12px;height:12px;background:#22c55e;}
+.tc-dot.dest{width:12px;height:12px;background:var(--red);}
+.tc-sname{font-size:9px;color:var(--text-dim);margin-top:3px;text-align:center;max-width:50px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tc-sname.origin{color:#22c55e;font-weight:600;}
+.tc-sname.dest{color:var(--red);font-weight:600;}
+.tc-line{height:2px;background:var(--blue);flex:1;min-width:6px;}
+/* seg rows */
+.tc-seg{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px;}
+.tc-seg:last-child{border-bottom:none;}
+.tc-seg .ts-l{color:var(--text-mid);}
+.tc-seg .ts-r{font-family:'DM Mono',monospace;font-weight:500;color:var(--blue-lt);}
+.tc-seg.ts-total{background:var(--surface2);}
+.tc-seg.ts-total .ts-l{font-weight:600;color:var(--text);font-size:14px;}
+.tc-seg.ts-total .ts-r{font-size:18px;}
+@media(max-width:900px){#pgTollCalc>div{grid-template-columns:1fr!important;}}
+
+/* ── SCHEDULER ── */
+.sched-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+.sched-controls select,.sched-controls input{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Inter',sans-serif;font-size:13px;padding:7px 11px;-webkit-appearance:none;}
+.sched-controls select:focus,.sched-controls input:focus{outline:none;border-color:var(--blue-lt);}
+.add-btn{background:var(--blue);border:none;border-radius:6px;color:#fff;font-size:13px;font-weight:600;padding:7px 16px;cursor:pointer;transition:background .15s;white-space:nowrap;}
+.add-btn:hover{background:var(--blue-lt);}
+.del-btn{background:transparent;border:1px solid rgba(248,81,73,.3);border-radius:4px;color:var(--red);font-size:11px;padding:3px 8px;cursor:pointer;transition:all .15s;}
+.del-btn:hover{background:var(--red-bg);}
+.edit-btn{background:transparent;border:1px solid rgba(59,130,246,.3);border-radius:4px;color:var(--blue-lt);font-size:11px;padding:3px 8px;cursor:pointer;transition:all .15s;margin-right:4px;}
+.edit-btn:hover{background:var(--blue-bg);}
+.action-cell{display:flex;gap:4px;align-items:center;}
+.sched-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--border);border-radius:8px;overflow:hidden;margin-bottom:16px;}
+.cal-header{background:var(--surface3);text-align:center;padding:8px 4px;font-size:10px;font-weight:600;color:var(--text-dim);letter-spacing:.5px;}
+.cal-day{background:var(--surface2);min-height:80px;padding:6px;font-size:11px;cursor:pointer;position:relative;transition:background .1s;}
+.cal-day:hover{background:var(--surface3);}
+.cal-day.other-month{background:var(--bg2);opacity:.4;}
+.cal-day.today{background:var(--blue-bg);}
+.cal-day.weekend{background:var(--bg2);}
+.cal-day .day-num{font-weight:600;color:var(--text-dim);margin-bottom:3px;font-size:11px;}
+.cal-day.today .day-num{color:var(--blue-lt);}
+.cal-event{border-radius:3px;padding:2px 5px;margin-bottom:2px;font-size:9px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ev-rovic{background:rgba(59,130,246,.25);color:var(--blue-lt);border:1px solid rgba(59,130,246,.3);}
+.ev-glen{background:rgba(63,185,80,.2);color:var(--green);border:1px solid rgba(63,185,80,.3);}
+.ev-other{background:rgba(210,153,34,.2);color:var(--yellow);border:1px solid rgba(210,153,34,.3);}
+.cal-month-nav{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.cal-month-nav button{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text-dim);font-size:13px;padding:5px 12px;cursor:pointer;transition:all .15s;}
+.cal-month-nav button:hover{border-color:var(--blue-lt);color:var(--blue-lt);}
+.cal-month-nav .month-label{font-size:16px;font-weight:700;color:var(--text);font-family:'DM Mono',monospace;}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-dim);}
+.legend-dot{width:10px;height:10px;border-radius:2px;}
+
+/* add-entry modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;align-items:center;justify-content:center;}
+.modal-overlay.on{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:22px;width:360px;max-width:95vw;}
+.modal h3{font-size:15px;font-weight:700;margin-bottom:16px;}
+.modal .field{margin-bottom:12px;}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+.btn-cancel{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);font-size:13px;padding:7px 14px;cursor:pointer;}
+.btn-save{background:var(--blue);border:none;border-radius:6px;color:#fff;font-size:13px;font-weight:600;padding:7px 16px;cursor:pointer;}
+.btn-save:hover{background:var(--blue-lt);}
+
+/* ── REPORT PAGE ── */
+.report-controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;align-items:flex-end;}
+.report-controls select,.report-controls input{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Inter',sans-serif;font-size:13px;padding:7px 11px;-webkit-appearance:none;}
+.gen-btn{background:var(--blue);border:none;border-radius:6px;color:#fff;font-size:13px;font-weight:600;padding:8px 18px;cursor:pointer;display:flex;align-items:center;gap:6px;}
+.gen-btn:hover{background:var(--blue-lt);}
+.dl-btn{background:var(--green-bg);border:1px solid rgba(63,185,80,.3);border-radius:6px;color:var(--green);font-size:13px;font-weight:600;padding:8px 16px;cursor:pointer;display:flex;align-items:center;gap:6px;}
+.dl-btn:hover{background:rgba(63,185,80,.15);}
+
+/* ── PRINTABLE REPORT ── */
+#reportOutput{display:none;}
+#reportOutput.show{display:block;}
+.rpt{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:32px;margin-top:8px;}
+.rpt-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;padding-bottom:20px;border-bottom:2px solid var(--blue);}
+.rpt-logo{font-size:28px;font-weight:800;color:var(--blue-lt);letter-spacing:-1px;}
+.rpt-logo span{color:var(--text-dim);font-size:14px;font-weight:400;display:block;margin-top:2px;}
+.rpt-meta{text-align:right;font-size:12px;color:var(--text-dim);line-height:1.8;}
+.rpt-meta strong{color:var(--text);}
+.rpt-title{font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px;}
+.rpt-period{font-size:12px;color:var(--blue-lt);margin-bottom:20px;}
+.rpt-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+.rpt-kpi-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:14px 16px;text-align:center;}
+.rpt-kpi-val{font-family:'DM Mono',monospace;font-size:20px;font-weight:500;color:var(--blue-lt);margin-bottom:2px;}
+.rpt-kpi-val.green{color:var(--green);}.rpt-kpi-val.yellow{color:var(--yellow);}
+.rpt-kpi-lbl{font-size:10px;color:var(--text-dim);letter-spacing:.3px;}
+.rpt table{width:100%;margin-bottom:20px;}
+.rpt th{background:var(--surface3);color:var(--text-mid);font-size:11px;padding:8px 12px;}
+.rpt td{padding:8px 12px;font-size:12px;border-bottom:1px solid var(--border);}
+.rpt .rpt-section-title{font-size:13px;font-weight:700;color:var(--text);margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.rpt-footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);}
+.sig-line{border-top:1px solid var(--border2);width:160px;padding-top:4px;text-align:center;font-size:10px;}
+
+@media print{
+  body{background:#fff!important;color:#000!important;}
+  .header,.page:not(#pgReport),.report-controls,.dl-btn,.gen-btn{display:none!important;}
+  #pgReport{display:block!important;padding:0!important;}
+  .rpt{background:#fff!important;border:none!important;color:#000!important;padding:16px!important;}
+  .rpt-kpi-card{background:#f5f5f5!important;border:1px solid #ddd!important;}
+  .rpt th{background:#eee!important;color:#000!important;}
+  .rpt td{color:#333!important;}
+  .rpt-logo{color:#1a56db!important;}
+  .rpt-kpi-val{color:#1a56db!important;}
+  .rpt-kpi-val.green{color:#166534!important;}
+  .rpt-kpi-val.yellow{color:#92400e!important;}
+  .rpt-footer,.sig-line{border-color:#ccc!important;}
+  table th,table td{border:1px solid #ddd!important;}
+  #reportOutput{display:block!important;}
+}
+
+/* ── LOGIN OVERLAY ── */
+#loginOverlay{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;}
+.login-box{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:36px 40px;width:360px;max-width:94vw;text-align:center;}
+.login-logo{width:52px;height:52px;background:var(--blue);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#fff;margin:0 auto 16px;}
+.login-title{font-size:18px;font-weight:700;margin-bottom:4px;}
+.login-sub{font-size:12px;color:var(--text-dim);margin-bottom:24px;}
+.login-role-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;}
+.role-btn{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 8px;cursor:pointer;transition:all .15s;}
+.role-btn:hover{border-color:var(--border2);}
+.role-btn.on{background:var(--blue-bg);border:2px solid var(--blue-lt);}
+.role-btn .rb-icon{font-size:22px;margin-bottom:4px;}
+.role-btn .rb-label{font-size:12px;font-weight:600;color:var(--text-mid);}
+.role-btn.on .rb-label{color:var(--blue-lt);}
+.role-btn .rb-sub{font-size:10px;color:var(--text-dim);margin-top:1px;}
+#loginPwWrap{margin-bottom:14px;display:none;}
+#loginPwWrap input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:15px;padding:10px 14px;letter-spacing:3px;text-align:center;transition:border-color .15s;}
+#loginPwWrap input:focus{outline:none;border-color:var(--blue-lt);}
+.login-btn{width:100%;background:var(--blue);border:none;border-radius:8px;color:#fff;font-size:14px;font-weight:600;padding:11px;cursor:pointer;transition:background .15s;}
+.login-btn:hover{background:var(--blue-lt);}
+#loginError{font-size:12px;color:var(--red);margin-top:10px;min-height:18px;}
+/* user badge in header */
+.user-badge{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:5px 12px;font-size:12px;cursor:default;}
+.user-badge .ub-dot{width:7px;height:7px;border-radius:50%;background:var(--green);}
+.user-badge .ub-dot.viewer{background:var(--yellow);}
+.logout-btn{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);font-size:11px;padding:4px 10px;cursor:pointer;transition:all .15s;margin-left:4px;}
+.logout-btn:hover{border-color:var(--red);color:var(--red);}
+/* sync status pill */
+.sync-pill{display:inline-flex;align-items:center;gap:5px;font-size:10px;padding:3px 9px;border-radius:20px;font-family:'DM Mono',monospace;margin-left:8px;}
+.sync-pill.syncing{background:rgba(210,153,34,.15);color:var(--yellow);border:1px solid rgba(210,153,34,.3);}
+.sync-pill.synced{background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);}
+.sync-pill.offline{background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.25);}
+/* read-only overlay for viewers */
+.readonly-hint{display:none;position:fixed;bottom:16px;right:16px;background:var(--yellow-bg);border:1px solid rgba(210,153,34,.4);border-radius:8px;padding:8px 14px;font-size:12px;color:var(--yellow);z-index:300;}
+/* ── SYNC STATUS ── */
+</style>
+</head>
+<body>
+
+<!-- LOGIN OVERLAY -->
+<div id="loginOverlay">
+  <div class="login-box">
+    <div class="login-logo">BB</div>
+    <div class="login-title">Bigben EMR Dashboard</div>
+    <div class="login-sub">Motorpool Division — Dampol 1st, Pulilan, Bulacan</div>
+    <div class="login-role-row">
+      <div class="role-btn on" id="roleAdmin" onclick="selectRole('admin')">
+        <div class="rb-icon">🔐</div>
+        <div class="rb-label">Admin</div>
+        <div class="rb-sub">Full access + edit</div>
+      </div>
+      <div class="role-btn" id="roleViewer" onclick="selectRole('viewer')">
+        <div class="rb-icon">👁</div>
+        <div class="rb-label">Viewer</div>
+        <div class="rb-sub">View only</div>
+      </div>
+    </div>
+    <div id="loginPwWrap">
+      <input type="password" id="loginPw" placeholder="Enter admin password" maxlength="30"
+        onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" onclick="doLogin()">Enter Dashboard</button>
+    <div id="loginError"></div>
+  </div>
+</div>
+
+<div class="readonly-hint" id="readonlyHint">👁 Viewer mode — changes not saved</div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="brand">
+    <div class="logo">BB</div>
+    <div>
+      <div class="brand-name">Bigben EMR · OPEX Dashboard</div>
+      <div class="brand-sub">Motorpool Division — Dampol 1st, Pulilan, Bulacan</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <div class="tabs">
+      <button class="tab on" onclick="goTab('pgCalc',this)">Calculator</button>
+      <button class="tab" onclick="goTab('pgTollCalc',this)">🛂 Toll Calculator</button>
+      <button class="tab" onclick="goTab('pgToll',this)">Toll Matrix</button>
+      <button class="tab" onclick="goTab('pgSched',this)">📅 Driver Schedule</button>
+      <button class="tab" onclick="goTab('pgLog',this)">Trip Log</button>
+      <button class="tab" onclick="goTab('pgReport',this)">📄 Income Report</button>
+    </div>
+    <span class="sync-pill syncing" id="syncPill" style="display:none;">⟳ Syncing</span>
+    <div class="user-badge" id="userBadge" style="display:none;">
+      <div class="ub-dot" id="userDot"></div>
+      <span id="userLabel">—</span>
+    </div>
+    <button class="logout-btn" id="logoutBtn" onclick="doLogout()" style="display:none;">Log out</button>
+  </div>
+</div>
+
+<!-- ════════════════════════ PAGE: CALCULATOR ════════════════════════ -->
+<div id="pgCalc" class="page on">
+
+  <div class="sec"><h2>Live Price Settings</h2><span class="flash" id="savedFlash">✔ Saved</span><div class="line"></div></div>
+  <div class="settings-bar">
+    <div class="sg"><label>Diesel Actual Price (default)</label><div class="sw"><span class="pfx">₱</span><input type="number" class="set-input" id="dieselPrice" value="67" step=".5" min="1"></div><div class="sfx">your cost per liter</div></div>
+    <div class="sg"><label>Diesel Billed Price (default)</label><div class="sw"><span class="pfx">₱</span><input type="number" class="set-input" id="dieselBilledDefault" value="75" step=".5" min="1"></div><div class="sfx">charged to project</div></div>
+    <div class="sg"><label>Boom Truck Efficiency</label><div class="sw"><span class="pfx" style="font-size:10px">km/L</span><input type="number" class="set-input" id="boomEff" value="3" step=".1" min=".5" style="padding-left:38px"></div><div class="sfx">km per liter</div></div>
+    <div class="sg"><label>Truck / Elf Efficiency</label><div class="sw"><span class="pfx" style="font-size:10px">km/L</span><input type="number" class="set-input" id="truckEff" value="10" step=".5" min="1" style="padding-left:38px"></div><div class="sfx">km per liter</div></div>
+    <div class="sg"><label>Lowbed Efficiency</label><div class="sw"><span class="pfx" style="font-size:10px">km/L</span><input type="number" class="set-input" id="lowbedEff" value="1.11" step=".01" min=".1" style="padding-left:38px"></div><div class="sfx">km per liter</div></div>
+    <div class="sg"><label>Driver Daily Wage</label><div class="sw"><span class="pfx">₱</span><input type="number" class="set-input" id="driverWage" value="800" step="100"></div><div class="sfx">per day</div></div>
+    <div class="sg"><label>Convoy / Escort</label><div class="sw"><span class="pfx">₱</span><input type="number" class="set-input" id="convoyFee" value="2000" step="500"></div><div class="sfx">lowbed only</div></div>
+    <div class="sg"><label>Target Net Income</label><div class="sw"><span class="pfx">₱</span><input type="number" class="set-input" id="targetNI" value="5000" step="1000"></div><div class="sfx">per trip</div></div>
+  </div>
+
+  <div class="sec"><h2>Wheeler Rentals — March 2026</h2><div class="line"></div></div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-val yellow">₱911,000</div><div class="stat-lbl">Total Revenue</div></div>
+    <div class="stat-card"><div class="stat-val">39</div><div class="stat-lbl">Total Trips</div></div>
+    <div class="stat-card"><div class="stat-val blue">23</div><div class="stat-lbl">Units Deployed</div></div>
+    <div class="stat-card"><div class="stat-val green">₱23,359</div><div class="stat-lbl">Avg Revenue / Trip</div></div>
+  </div>
+
+  <div class="sec"><h2>Trip Cost Calculator</h2><div class="line"></div></div>
+  <div class="calc-grid">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Trip Parameters</div><span class="chip">AUTO-COMPUTE</span></div>
+      <div class="card-body">
+        <div class="veh-tabs">
+          <div class="veh-tab on" onclick="setVeh('boom',this)"><div class="vi">🏗️</div><div class="vl">Boom Truck</div><div class="vs">Crane / Lift</div></div>
+          <div class="veh-tab" onclick="setVeh('truck',this)"><div class="vi">🚚</div><div class="vl">Truck / Elf</div><div class="vs">Delivery</div></div>
+          <div class="veh-tab" onclick="setVeh('lowbed',this)"><div class="vi">🚛</div><div class="vl">Lowbed</div><div class="vs">Heavy Haul</div></div>
+          <div class="veh-tab" onclick="setVeh('l300',this)"><div class="vi">🚐</div><div class="vl">L300 / Van</div><div class="vs">Service</div></div>
+        </div>
+
+        <div class="field">
+          <label>Project Site</label>
+          <select id="destSelect" onchange="onDestChange()">
+            <option value="">— Select from known sites —</option>
+            <optgroup label="NLEX / SCTEX Exits (fr. Mindanao Ave.)">
+              <option value="Karuhatan|238|5">Karuhatan</option><option value="Valenzuela|238|10">Valenzuela</option><option value="Meycauayan|238|18">Meycauayan</option><option value="Marilao|238|24">Marilao</option><option value="Ciudad de Victoria|271|28">Ciudad de Victoria</option><option value="Bocaue|297|33">Bocaue</option><option value="Tambubong|311|37">Tambubong</option><option value="Balagtas|384|44">Balagtas</option><option value="Tabang|444|50">Tabang</option><option value="Sta. Rita|465|55">Sta. Rita</option><option value="Pulilan|571|62">Pulilan</option><option value="San Simon|753|78">San Simon</option><option value="San Fernando|891|90">San Fernando</option><option value="Mexico|1001|97">Mexico</option><option value="Angeles|1133|108">Angeles</option><option value="Dau|1165|112">Dau</option><option value="Sta. Ines|1247|120">Sta. Ines</option><option value="Tipo/SFEX|2490|185">Tipo / SFEX (SCTEX)</option><option value="Dinalupihan|2121|165">Dinalupihan</option><option value="Floridablanca|1752|148">Floridablanca</option><option value="Porac|1483|132">Porac</option><option value="Clark South|1280|120">Clark South</option><option value="Mabalacat|1247|118">Mabalacat</option><option value="Clark North|1328|124">Clark North</option><option value="Dolores|1358|126">Dolores</option><option value="Bamban / New Clark City|1489|135">Bamban / New Clark City</option><option value="Concepcion|1563|142">Concepcion</option><option value="San Miguel|1840|158">San Miguel</option><option value="Tarlac|1936|165">Tarlac</option>
+            </optgroup>
+            <optgroup label="Known Project Sites">
+              <option value="Daiichi Tanauan|2400|170">Daiichi Tanauan (via SLEX)</option><option value="Calamba 2E|0|90">Calamba 2E</option><option value="Calamba 3B|0|95">Calamba 3B</option><option value="Robinson Malolos|0|30">Robinson Malolos</option><option value="Magalang Rebisco|0|110">Magalang Rebisco</option><option value="Premium Umingan|0|220">Premium Umingan</option><option value="CPF Umingan|0|225">CPF Umingan</option><option value="Herco Valenzuela|0|55">Herco Valenzuela</option><option value="RLX Lagundi|0|80">RLX Lagundi</option><option value="BBC Farm|0|10">BBC Farm</option><option value="Taytay|0|65">Taytay</option><option value="Foster Crates Staging|0|20">Foster Crates Staging</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="field"><label>Custom Site Name</label><input type="text" id="customSite" placeholder="e.g. SMDC Taguig" oninput="calcAll()"></div>
+        <div class="two-col">
+          <div class="field"><label>Distance — one way (km)</label><input type="number" id="distKm" value="0" min="0" oninput="calcAll()"></div>
+          <div class="field"><label>Toll — one way (₱)</label><input type="number" id="tollAmt" value="0" min="0" oninput="calcAll()"></div>
+        </div>
+        <div class="two-col">
+          <div class="field"><label>No. of Trips</label><input type="number" id="numTrips" value="1" min="1" oninput="calcAll()"></div>
+          <div class="field"><label>Days on Site</label><input type="number" id="daysOnSite" value="1" min="1" oninput="calcAll()"></div>
+        </div>
+
+        <!-- SEPARATOR: What you charge the project -->
+        <div style="border-top:1px solid var(--border);margin:8px 0 12px;padding-top:12px;">
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;color:var(--blue-lt);text-transform:uppercase;margin-bottom:10px;">📋 Charges to Project Site</div>
+
+          <div class="field">
+            <label>Unit Rental Rate (₱) <span style="color:var(--green);font-size:10px;">— your fixed profit</span></label>
+            <input type="number" id="rentalRate" value="0" step="500" oninput="calcAll()"
+              style="border-color:var(--green);background:rgba(63,185,80,.05);">
+            <div style="font-size:10px;color:var(--text-dim);margin-top:3px;">Rental fee charged to project — 100% profit</div>
+          </div>
+
+          <div class="two-col">
+            <div class="field">
+              <label>Diesel Price — Actual (₱/L) <span style="color:var(--text-dim);font-size:10px;">your cost</span></label>
+              <input type="number" id="dieselActual" value="67" step="0.50" min="1" oninput="calcAll()"
+                style="border-color:var(--border);">
+            </div>
+            <div class="field">
+              <label>Diesel Price — Billed (₱/L) <span style="color:var(--yellow);font-size:10px;">charged to site</span></label>
+              <input type="number" id="dieselBilled" value="75" step="0.50" min="1" oninput="calcAll()"
+                style="border-color:var(--yellow);background:rgba(210,153,34,.05);">
+            </div>
+          </div>
+          <div id="dieselMarkupNote" style="font-size:10px;color:var(--yellow);margin-top:-8px;margin-bottom:10px;display:none;">
+            ⚡ Markup: <span id="dieselMarkupVal">₱0</span>/L × <span id="dieselLitersNote">0</span> L = <span id="dieselMarkupTotal" style="font-weight:600;">₱0</span> extra profit
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT: FULL BILLING BREAKDOWN -->
+    <div class="card">
+      <div class="card-head flex-sb">
+        <div class="card-title">Billing Breakdown</div>
+        <span class="chip" id="siteChip">Select site</span>
+      </div>
+      <div class="card-body">
+
+        <!-- Big: Total billed to project -->
+        <div class="big-total" id="bigTotalBox" style="border-left:4px solid var(--blue-lt);margin-bottom:12px;">
+          <div class="bt-label">TOTAL BILLED TO PROJECT</div>
+          <div class="bt-val"><span class="peso">₱</span><span id="r_billed_big">0</span></div>
+          <div id="r_billed_sub" style="font-size:11px;color:var(--text-dim);margin-top:4px;">Fill in the charges above to compute</div>
+        </div>
+
+        <!-- SECTION A: What you charge the project (revenue) -->
+        <div class="breakdown" style="margin-bottom:10px;">
+          <div class="bk-head" style="background:rgba(63,185,80,.12);color:var(--green);">A — Charges to Project Site (Revenue)</div>
+          <div class="brow">
+            <span class="bl">🏗 Unit rental rate</span>
+            <span class="bv" style="color:var(--green);" id="r_rental_charge">₱0</span>
+          </div>
+          <div class="brow">
+            <span class="bl">⛽ Diesel billed to project
+              <span id="r_diesel_billed_note" style="font-size:10px;color:var(--text-dim);margin-left:4px;"></span>
+            </span>
+            <span class="bv" style="color:var(--yellow);" id="r_diesel_billed">₱0</span>
+          </div>
+          <div class="brow">
+            <span class="bl">🛂 Toll billed to project</span>
+            <span class="bv" id="r_toll_billed">₱0</span>
+          </div>
+          <div class="brow">
+            <span class="bl">👤 Driver wage billed to project</span>
+            <span class="bv" id="r_wage_billed">₱0</span>
+          </div>
+          <div class="brow tot" style="background:rgba(63,185,80,.08);">
+            <span class="bl" style="color:var(--green);">TOTAL BILLED</span>
+            <span class="bv" style="color:var(--green);font-size:17px;" id="r_total_billed">₱0</span>
+          </div>
+        </div>
+
+        <!-- SECTION B: Your actual costs -->
+        <div class="breakdown" style="margin-bottom:10px;">
+          <div class="bk-head" style="background:rgba(248,81,73,.08);color:var(--red);">B — Your Actual Cost (OPEX)</div>
+          <div class="brow">
+            <span class="bl">🛣 Distance (round trip)</span>
+            <span class="bv" id="r_dist">—</span>
+          </div>
+          <div class="brow">
+            <span class="bl">⛽ Diesel consumed</span>
+            <span class="bv" id="r_liters">—</span>
+          </div>
+          <div class="brow">
+            <span class="bl">💧 Diesel cost <span style="font-size:10px;color:var(--text-dim);" id="r_diesel_rate_note"></span></span>
+            <span class="bv" id="r_diesel">₱0</span>
+          </div>
+          <div class="brow">
+            <span class="bl">🛂 Toll (actual)</span>
+            <span class="bv" id="r_toll">₱0</span>
+          </div>
+          <div class="brow">
+            <span class="bl">👤 Driver wage (actual)</span>
+            <span class="bv" id="r_wage">₱0</span>
+          </div>
+          <div class="brow">
+            <span class="bl">🚔 Convoy / escort</span>
+            <span class="bv" id="r_convoy">₱0</span>
+          </div>
+          <div class="brow tot" style="background:rgba(248,81,73,.06);">
+            <span class="bl" style="color:var(--text);">TOTAL OPEX</span>
+            <span class="bv" style="color:var(--red);" id="r_opex_row">₱0</span>
+          </div>
+        </div>
+
+        <!-- SECTION C: Profit breakdown -->
+        <div class="breakdown" style="margin-bottom:10px;">
+          <div class="bk-head" style="background:rgba(59,130,246,.1);color:var(--blue-lt);">C — Profit Breakdown</div>
+          <div class="brow">
+            <span class="bl">🏗 Rental profit (fixed)</span>
+            <span class="bv" style="color:var(--green);" id="r_profit_rental">₱0</span>
+          </div>
+          <div class="brow">
+            <span class="bl">⛽ Diesel markup profit</span>
+            <span class="bv" style="color:var(--yellow);" id="r_profit_diesel">₱0</span>
+          </div>
+          <div class="brow">
+            <span class="bl" style="color:var(--text-dim);font-size:11px;">Pass-through items (toll + wage)</span>
+            <span class="bv" style="color:var(--text-dim);font-size:11px;" id="r_passthrough">₱0</span>
+          </div>
+          <div class="brow tot" style="border-top:2px solid var(--blue);background:var(--blue-bg);">
+            <span class="bl" style="color:var(--blue-lt);">NET INCOME (NI)</span>
+            <span class="bv" style="font-size:18px;" id="r_ni">—</span>
+          </div>
+        </div>
+
+        <div class="ni-band warn" id="niBand">
+          <span class="nl" id="niLabel">Fill in rental rate and diesel prices</span>
+          <span class="nv" id="r_ni_band">—</span>
+        </div>
+
+        <div class="min-box" style="margin-bottom:8px;">
+          <span class="ml">🏷 Min. rental rate for target NI</span>
+          <span class="mv" id="r_minrate">₱0</span>
+        </div>
+
+        <div class="meta-row">
+          <span>Margin: <span id="r_margin" style="color:var(--text);font-family:'DM Mono',monospace">—</span></span>
+          <span style="flex:1;text-align:right">Target NI: <span style="color:var(--blue-lt);font-family:'DM Mono',monospace" id="r_tgt">₱5,000</span></span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIT RENTAL RATES REFERENCE -->
+  <div class="sec"><h2>Unit Rental Rates Reference</h2><div class="line"></div>
+    <span style="font-size:11px;color:var(--text-dim);white-space:nowrap;">Click a unit to auto-fill rate</span>
+  </div>
+  <div class="card" style="margin-bottom:24px;">
+    <div class="card-head flex-sb">
+      <div class="card-title">Per-Unit Rate Card</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="text" id="unitFilter" placeholder="Search plate or site..." oninput="filterUnits()"
+          style="background:var(--surface3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:5px 10px;width:190px;">
+        <button onclick="openAddRateModal()" class="add-btn" style="padding:5px 12px;font-size:12px;">+ Add Unit</button>
+      </div>
+    </div>
+    <div class="tw">
+      <table id="rateTable">
+        <thead>
+          <tr>
+            <th>Plate No.</th>
+            <th>Unit / Description</th>
+            <th>Type</th>
+            <th>Rate Type</th>
+            <th>Rate (₱)</th>
+            <th>Last Site</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="rateBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Add / Edit Unit Rate -->
+<div class="modal-overlay" id="rateModal">
+  <div class="modal">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <h3 id="rateModalTitle">Add Unit Rate</h3>
+    </div>
+    <div class="field"><label>Plate No.</label>
+      <input type="text" id="rmPlate" placeholder="e.g. CAA 5316" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+    </div>
+    <div class="field"><label>Unit / Description</label>
+      <input type="text" id="rmDesc" placeholder="e.g. 10-Wheeler Truck" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+    </div>
+    <div class="field"><label>Vehicle Type</label>
+      <select id="rmType" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+        <option value="Boom Truck">Boom Truck</option>
+        <option value="Truck / Elf">Truck / Elf</option>
+        <option value="Lowbed">Lowbed</option>
+        <option value="L300 / Van">L300 / Van</option>
+        <option value="Generator">Generator</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+    <div class="field"><label>Rate Type</label>
+      <select id="rmRateType" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+        <option value="Per Trip">Per Trip</option>
+        <option value="Monthly">Monthly</option>
+        <option value="Daily">Daily</option>
+      </select>
+    </div>
+    <div class="field"><label>Rate (₱)</label>
+      <input type="number" id="rmRate" placeholder="e.g. 45000" step="500" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;font-family:'DM Mono',monospace;">
+    </div>
+    <div class="field"><label>Last / Default Site</label>
+      <input type="text" id="rmSite" list="siteList" placeholder="e.g. Daiichi Tanauan" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeRateModal()">Cancel</button>
+      <button class="btn-save" id="rateModalSaveBtn" onclick="saveRateModal()">Save Unit</button>
+    </div>
+  </div>
+</div>
+<div id="pgTollCalc" class="page">
+
+  <div class="sec"><h2>Toll Calculator</h2><div class="line"></div>
+    <span style="font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace;white-space:nowrap">NLEX · SCTEX · SLEX</span>
+  </div>
+
+  <div style="display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start;">
+
+    <!-- LEFT: INPUTS -->
+    <div style="display:flex;flex-direction:column;gap:14px;">
+
+      <!-- Vehicle class -->
+      <div class="card">
+        <div class="card-head"><div class="card-title">Vehicle Class</div></div>
+        <div class="card-body" style="padding:14px;">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            <div class="tc-veh" onclick="tcSetClass(1,this)" id="tcV1">
+              <div style="font-size:22px;margin-bottom:4px;">🚗</div>
+              <div class="tc-vl">Class 1</div>
+              <div class="tc-vs">Cars</div>
+            </div>
+            <div class="tc-veh" onclick="tcSetClass(2,this)" id="tcV2">
+              <div style="font-size:22px;margin-bottom:4px;">🚌</div>
+              <div class="tc-vl">Class 2</div>
+              <div class="tc-vs">Buses</div>
+            </div>
+            <div class="tc-veh on" onclick="tcSetClass(3,this)" id="tcV3">
+              <div style="font-size:22px;margin-bottom:4px;">🚛</div>
+              <div class="tc-vl">Class 3</div>
+              <div class="tc-vs">Trucks</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Route -->
+      <div class="card">
+        <div class="card-head"><div class="card-title">Route</div></div>
+        <div class="card-body">
+          <!-- Origin / Dest row like expressway.ph -->
+          <div style="display:flex;gap:0;align-items:stretch;background:var(--surface2);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:14px;">
+            <div style="flex:1;padding:0;">
+              <div style="font-size:10px;color:var(--text-dim);padding:8px 12px 0;letter-spacing:.5px;text-transform:uppercase;">Origin</div>
+              <select id="tcOrigin" onchange="tcRouteChange()" style="width:100%;background:transparent;border:none;color:var(--text);font-size:14px;font-weight:500;padding:6px 12px 10px;cursor:pointer;-webkit-appearance:none;outline:none;"></select>
+            </div>
+            <div style="width:1px;background:var(--border);"></div>
+            <button onclick="tcSwap()" style="background:transparent;border:none;width:44px;cursor:pointer;color:var(--text-dim);font-size:18px;flex-shrink:0;transition:color .15s;" title="Swap">⇄</button>
+            <div style="width:1px;background:var(--border);"></div>
+            <div style="flex:1;padding:0;">
+              <div style="font-size:10px;color:var(--text-dim);padding:8px 12px 0;letter-spacing:.5px;text-transform:uppercase;">Destination</div>
+              <select id="tcDest" onchange="tcRouteChange()" style="width:100%;background:transparent;border:none;color:var(--text);font-size:14px;font-weight:500;padding:6px 12px 10px;cursor:pointer;-webkit-appearance:none;outline:none;"></select>
+            </div>
+          </div>
+
+          <!-- Progress dots like expressway.ph -->
+          <div id="tcProgress" style="display:flex;align-items:center;justify-content:center;gap:0;margin-bottom:16px;padding:10px 0;">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <div style="width:28px;height:28px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:14px;">✓</div>
+              <span style="font-size:10px;color:var(--blue-lt);">Origin</span>
+            </div>
+            <div style="flex:1;height:2px;background:var(--blue);max-width:60px;"></div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <div style="width:28px;height:28px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:14px;">✓</div>
+              <span style="font-size:10px;color:var(--blue-lt);">Route</span>
+            </div>
+            <div style="flex:1;height:2px;background:var(--blue);max-width:60px;"></div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <div style="width:28px;height:28px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:14px;">✓</div>
+              <span style="font-size:10px;color:var(--blue-lt);">Dest</span>
+            </div>
+          </div>
+
+          <button onclick="tcCalculate()" style="width:100%;background:var(--blue);border:none;border-radius:8px;color:#fff;font-size:14px;font-weight:600;padding:12px;cursor:pointer;letter-spacing:.3px;transition:background .15s;" onmouseover="this.style.background='var(--blue-lt)'" onmouseout="this.style.background='var(--blue)'">
+            🧮 &nbsp; CALCULATE TOLL FEE
+          </button>
+        </div>
+      </div>
+
+      <!-- Use in OPEX Calculator button -->
+      <div id="tcUseBtn" style="display:none;">
+        <button onclick="tcUseInCalc()" style="width:100%;background:var(--green-bg);border:1px solid rgba(63,185,80,.3);border-radius:8px;color:var(--green);font-size:13px;font-weight:600;padding:10px;cursor:pointer;transition:all .15s;" onmouseover="this.style.background='rgba(63,185,80,.15)'" onmouseout="this.style.background='var(--green-bg)'">
+          ↗ &nbsp; Use this route in OPEX Calculator
+        </button>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: RESULT -->
+    <div id="tcResult">
+      <!-- empty state -->
+      <div class="card" style="text-align:center;padding:48px 24px;">
+        <div style="font-size:40px;margin-bottom:12px;">🛣️</div>
+        <div style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:6px;">Select origin & destination</div>
+        <div style="font-size:13px;color:var(--text-dim);">Then click Calculate Toll Fee to see the breakdown</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════════════════════════ PAGE: TOLL MATRIX ════════════════════════ -->
+<div id="pgToll" class="page">
+  <div class="sec"><h2>NLEX / SCTEX Toll Matrix — Class 3 (Trucks)</h2><div class="line"></div></div>
+  <div class="card">
+    <div class="toll-search">
+      <input type="text" id="tollFilter" placeholder="🔍  Search destination..." oninput="filterToll()">
+      <div class="etag" id="tollMatrixTag">Entry: Pulilan · Class 3</div>
+    </div>
+    <div class="tw"><table><thead><tr><th>#</th><th>Destination / Exit</th><th>Toll (fr. MIA)</th><th style="color:var(--yellow)">Toll (fr. Pulilan)</th><th>Approx. km</th><th>Round Trip</th><th>Note</th></tr></thead><tbody id="tollBody"></tbody></table></div>
+  </div>
+</div>
+
+<!-- ════════════════════════ PAGE: DRIVER SCHEDULE ════════════════════════ -->
+<div id="pgSched" class="page">
+  <div class="sec"><h2>Interactive Driver Schedule</h2><div class="line"></div></div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-head flex-sb">
+      <div class="card-title">Add Schedule Entry</div>
+      <span class="chip">CLICK DAY OR USE FORM</span>
+    </div>
+    <div class="card-body">
+      <div class="sched-controls">
+        <div>
+          <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">DRIVER</div>
+          <select id="fDriver">
+            <option value="ROVIC">ROVIC</option>
+            <option value="GLEN">GLEN</option>
+            <option value="OTHER">OTHER</option>
+          </select>
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">DATE</div>
+          <input type="date" id="fDate" value="">
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">STATUS</div>
+          <select id="fStatus">
+            <option value="P">P — Present</option>
+            <option value="A">A — Absent</option>
+            <option value="L">L — Leave</option>
+            <option value="H">H — Half Day</option>
+            <option value="OT">OT — Overtime</option>
+          </select>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">PROJECT SITE / REMARKS</div>
+          <input type="text" id="fSite" placeholder="e.g. Daiichi Tanauan" list="siteList" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;padding:7px 11px;">
+          <datalist id="siteList">
+            <option value="Daiichi Tanauan"><option value="Calamba 2E"><option value="Calamba 3B"><option value="Robinson Malolos"><option value="Magalang Rebisco"><option value="Premium Umingan"><option value="CPF Umingan"><option value="Herco Valenzuela"><option value="BBC Farm"><option value="Taytay"><option value="San Ildefonso"><option value="RLX Lagundi"><option value="n/a">
+          </datalist>
+        </div>
+        <button class="add-btn" onclick="addSchedEntry()">+ Add Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Calendar -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-head flex-sb">
+      <div class="card-title">Monthly Calendar View</div>
+      <div class="cal-month-nav" style="border:none;padding:0;margin:0;background:transparent;">
+        <button onclick="prevMonth()">‹</button>
+        <span class="month-label" id="calMonthLabel">May 2026</span>
+        <button onclick="nextMonth()">›</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(59,130,246,.4)"></div>ROVIC</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(63,185,80,.3)"></div>GLEN</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(210,153,34,.3)"></div>OTHER</div>
+      </div>
+      <div class="sched-grid" id="calGrid">
+        <div class="cal-header">SUN</div><div class="cal-header">MON</div><div class="cal-header">TUE</div><div class="cal-header">WED</div><div class="cal-header">THU</div><div class="cal-header">FRI</div><div class="cal-header">SAT</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schedule List Table -->
+  <div class="card">
+    <div class="card-head flex-sb">
+      <div class="card-title">Schedule Entries</div>
+      <button class="print-btn" onclick="window.print()">⎙ Print</button>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Driver</th><th>Date</th><th>Status</th><th>Site / Remarks</th><th>Action</th></tr></thead>
+        <tbody id="schedListBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ PAGE: TRIP LOG ════════════════════════ -->
+<div id="pgLog" class="page">
+  <div class="sec"><h2>Wheeler Rentals — Transaction Log (March 2026)</h2><div class="line"></div></div>
+  <div class="card">
+    <div class="card-head flex-sb"><div class="card-title">Project Site Trip Records</div><button class="print-btn" onclick="window.print()">⎙ Print</button></div>
+    <div class="tw"><table><thead><tr><th>Stmt No.</th><th>Date</th><th>Plate</th><th>Job Site / Description</th><th>Rate / Trip</th><th>Amount</th><th>Billing</th></tr></thead><tbody id="logBody"></tbody></table></div>
+  </div>
+</div>
+
+<!-- ════════════════════════ PAGE: INCOME REPORT ════════════════════════ -->
+<div id="pgReport" class="page">
+  <div class="sec"><h2>Generate Income Report</h2><div class="line"></div></div>
+
+  <div class="report-controls">
+    <div>
+      <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">PERIOD / LABEL</div>
+      <input type="text" id="rptPeriod" value="March 2026" placeholder="e.g. March 2026">
+    </div>
+    <div>
+      <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">PREPARED BY</div>
+      <input type="text" id="rptPrepBy" value="Jose Jonel Climaco" placeholder="Name">
+    </div>
+    <div>
+      <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">POSITION</div>
+      <input type="text" id="rptPos" value="EMR Manager" placeholder="Position">
+    </div>
+    <div>
+      <div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">APPROVED BY</div>
+      <input type="text" id="rptApprBy" value="Engr. Michael Rodulfo" placeholder="Name">
+    </div>
+    <button class="gen-btn" onclick="generateReport()">⚙ Generate Report</button>
+    <button class="dl-btn" onclick="window.print()">⎙ Print / Save PDF</button>
+  </div>
+
+  <div id="reportOutput">
+    <div class="rpt" id="rptContent">
+      <!-- populated by generateReport() -->
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Add / Edit schedule entry -->
+<div class="modal-overlay" id="dayModal">
+  <div class="modal">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <h3 id="modalTitle">Add Entry</h3>
+      <span id="modalDateLabel" style="font-size:12px;color:var(--text-dim);font-family:'DM Mono',monospace;"></span>
+    </div>
+    <div class="field"><label>Driver</label>
+      <select id="mDriver" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+        <option value="ROVIC">ROVIC</option><option value="GLEN">GLEN</option><option value="OTHER">OTHER</option>
+      </select>
+    </div>
+    <div class="field"><label>Date</label>
+      <input type="date" id="mDate" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+    </div>
+    <div class="field"><label>Status</label>
+      <select id="mStatus" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+        <option value="P">P — Present</option><option value="A">A — Absent</option><option value="L">L — Leave</option><option value="H">H — Half Day</option><option value="OT">OT — Overtime</option>
+      </select>
+    </div>
+    <div class="field"><label>Project Site / Remarks</label>
+      <input type="text" id="mSite" list="siteList" placeholder="e.g. Daiichi Tanauan" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-size:13px;">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" id="modalSaveBtn" onclick="saveModal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════ DATA ══════════
+const TOLL_DATA=[
+  {dest:'Karuhatan',toll:238,km:5,note:''},{dest:'Valenzuela',toll:238,km:10,note:''},{dest:'Meycauayan',toll:238,km:18,note:''},{dest:'Marilao',toll:238,km:24,note:''},{dest:'Ciudad de Victoria',toll:271,km:28,note:''},{dest:'Bocaue',toll:297,km:33,note:''},{dest:'Tambubong',toll:311,km:37,note:''},{dest:'Balagtas',toll:384,km:44,note:''},{dest:'Tabang',toll:444,km:50,note:''},{dest:'Sta. Rita',toll:465,km:55,note:''},{dest:'Pulilan',toll:571,km:62,note:'📍 Base'},{dest:'San Simon',toll:753,km:78,note:''},{dest:'San Fernando',toll:891,km:90,note:''},{dest:'Mexico',toll:1001,km:97,note:''},{dest:'Angeles',toll:1133,km:108,note:''},{dest:'Dau',toll:1165,km:112,note:''},{dest:'Sta. Ines',toll:1247,km:120,note:''},{dest:'Tipo / SFEX',toll:2490,km:185,note:'via SCTEX'},{dest:'Dinalupihan',toll:2121,km:165,note:'via SCTEX'},{dest:'Floridablanca',toll:1752,km:148,note:''},{dest:'Porac',toll:1483,km:132,note:''},{dest:'Clark South',toll:1280,km:120,note:''},{dest:'Mabalacat',toll:1247,km:118,note:''},{dest:'Clark North',toll:1328,km:124,note:''},{dest:'Dolores',toll:1358,km:126,note:''},{dest:'Bamban / New Clark City',toll:1489,km:135,note:''},{dest:'Concepcion',toll:1563,km:142,note:''},{dest:'San Miguel',toll:1840,km:158,note:''},{dest:'Tarlac',toll:1936,km:165,note:''},
+];
+
+const LOG_DATA=[
+  {stmt:'2026-2193',date:'3/2/26',plate:'NEP 5320',desc:'Daiichi Tanauan (Deliver Materials)',rate:25000,amt:25000,bill:''},
+  {stmt:'2026-2194',date:'3/3/26',plate:'CAA 5316',desc:'RLX Lagundi (Deliver Materials)',rate:10000,amt:10000,bill:'Feb 2026'},
+  {stmt:'2026-2195',date:'3/4/26',plate:'CAA 5316',desc:'Robinson Malolos (Deliver Materials)',rate:8000,amt:8000,bill:'Feb 2026'},
+  {stmt:'2026-2195',date:'',plate:'ABT 7289',desc:'Charge sa Office (Engr. Aj, Eric)',rate:7000,amt:7000,bill:'Feb 2026'},
+  {stmt:'2026-2196',date:'3/6/26',plate:'WNQ 359',desc:'Charge sa Office (Engr. Nicho)',rate:3000,amt:3000,bill:'Feb 2026'},
+  {stmt:'2026-2197',date:'3/11/26',plate:'WNQ 359',desc:'Charge sa Office (Engr. Marvin)',rate:6000,amt:6000,bill:'Feb 2026'},
+  {stmt:'2026-2197',date:'',plate:'ABT 7289',desc:'Charge sa Office (Joseph, Nicho, Marvin)',rate:7000,amt:7000,bill:'Feb 2026'},
+  {stmt:'2026-2198',date:'3/12/26',plate:'WNQ 359',desc:'Charge sa Office (Safety Officer JC)',rate:6000,amt:6000,bill:'Feb 2026'},
+  {stmt:'2026-2199',date:'3/14/26',plate:'ZNX 635',desc:'Robinson Malolos (Deliver Diesel)',rate:4000,amt:4000,bill:'Feb 2026'},
+  {stmt:'2026-2200',date:'3/20/26',plate:'CAA 5316',desc:'Daiichi Tanauan (Deliver Materials)',rate:28000,amt:28000,bill:'Feb 2026'},
+  {stmt:'2026-2201',date:'3/21/26',plate:'WNQ 359',desc:'Charge sa Office (Engr. Gieya)',rate:6000,amt:6000,bill:'Feb 2026'},
+  {stmt:'2026-2202',date:'3/23/26',plate:'ZNX 635',desc:'Robinson Malolos (Deliver Diesel)',rate:4000,amt:4000,bill:'Feb 2026'},
+  {stmt:'2026-2203',date:'3/1–31/26',plate:'SINO #19',desc:'Foster Crates Staging Area',rate:45000,amt:45000,bill:'Feb 2026'},
+  {stmt:'2026-2203',date:'',plate:'RLK 239',desc:'Feedmix Access RD Ph 5',rate:30000,amt:30000,bill:'Feb 2026'},
+  {stmt:'2026-2203',date:'',plate:'75 KVA #01',desc:'Premium Pulilan (Finish Product Warehouse)',rate:30000,amt:30000,bill:'Feb 2026'},
+  {stmt:'2026-2204',date:'3/1–31/26',plate:'NIC 1049',desc:'BBC Farm (Elf on Site)',rate:45000,amt:45000,bill:'Feb 2026'},
+  {stmt:'2026-2205',date:'3/1–31/26',plate:'NIL 4772',desc:'Asphalt (Elf on Project Sites)',rate:45000,amt:45000,bill:'Feb 2026'},
+  {stmt:'2026-2206',date:'3/1–31/26',plate:'NGK 6320',desc:'Robinson Malolos (Elf on Site)',rate:45000,amt:45000,bill:'Feb 2026'},
+  {stmt:'2026-2207',date:'3/1–31/26',plate:'DAK 1674',desc:'Magalang Rebisco (Elf on Site)',rate:30000,amt:30000,bill:'Feb 2026'},
+  {stmt:'2026-2207',date:'',plate:'75 KVA #02',desc:'Magalang Rebisco',rate:30000,amt:30000,bill:'Feb 2026'},
+  {stmt:'2026-2208',date:'3/1–31/26',plate:'NKF 2372',desc:'Premium Umingan (Elf on Site)',rate:45000,amt:45000,bill:'Feb 2026'},
+  {stmt:'2026-2209',date:'3/1–31/26',plate:'GAO 9543',desc:'Calamba 2E (Service on Site)',rate:30000,amt:30000,bill:'Feb 2026'},
+  {stmt:'2026-2209',date:'',plate:'NKM 4592',desc:'Calamba 2E (Elf on Site)',rate:20000,amt:20000,bill:'Feb 2026'},
+  {stmt:'2026-2209',date:'',plate:'CBD 4194',desc:'Calamba 2E (Elf on Site)',rate:45000,amt:45000,bill:'Feb 2026'},
+  {stmt:'2026-2210',date:'3/1–31/26',plate:'UIW 759',desc:'Maintenance',rate:35000,amt:35000,bill:'Feb 2026'},
+  {stmt:'2026-2210',date:'',plate:'CBL 7623',desc:'Maintenance',rate:35000,amt:35000,bill:'Feb 2026'},
+  {stmt:'2026-2210',date:'',plate:'CBK 8074',desc:'Maintenance',rate:45000,amt:45000,bill:'Feb 2026'},
+  {stmt:'2026-2211',date:'3/1–31/26',plate:'NIF 8943',desc:'Calamba 3B (Elf on Site)',rate:45000,amt:45000,bill:'Feb 2026'},
+  {stmt:'2026-2211',date:'',plate:'CBE 2026',desc:'Taytay (Service on Site)',rate:30000,amt:30000,bill:'Feb 2026'},
+  {stmt:'2026-2212',date:'3/9/26',plate:'WNQ 329',desc:'Charge sa Office (Archi. Cesar, Engr. Kenneth)',rate:7000,amt:7000,bill:'Feb 2026'},
+  {stmt:'2026-2213',date:'3/13/26',plate:'CAA 5316',desc:'Calamba 3B (Deliver Materials)',rate:20000,amt:20000,bill:'Mar 2026'},
+  {stmt:'2026-2214',date:'3/10/26',plate:'CAA 5316',desc:'CPF Umingan (Deliver Materials)',rate:18000,amt:18000,bill:'Feb 2026'},
+  {stmt:'2026-2215',date:'3/11/26',plate:'CAA 5316',desc:'Calamba 3B (Transfer Genset)',rate:20000,amt:20000,bill:'Feb 2026'},
+  {stmt:'2026-2215',date:'',plate:'CAA 5316',desc:'Rebisco Magalang (Deliver Materials)',rate:14000,amt:14000,bill:'Feb 2026'},
+  {stmt:'2026-2216',date:'3/27/26',plate:'NEP 5320',desc:'Charge to RMP (Cone Crusher)',rate:7000,amt:7000,bill:'Feb 2026'},
+  {stmt:'2026-2217',date:'3/24/26',plate:'NEP 5320',desc:'Herco Valenzuela (Transfer Materials) fr. Calamba',rate:18000,amt:18000,bill:'Feb 2026'},
+  {stmt:'2026-2218',date:'3/25/26',plate:'NEP 5320',desc:'Herco Valenzuela (Transfer Materials) fr. Calamba',rate:18000,amt:18000,bill:'Feb 2026'},
+  {stmt:'2026-2218',date:'',plate:'CAA 5316',desc:'Calamba 3B (Transfer Materials) fr. Taytay',rate:22500,amt:22500,bill:'Feb 2026'},
+  {stmt:'2026-2219',date:'3/26/26',plate:'CAA 5316',desc:'Calamba 3B (Transfer Materials) fr. Taytay',rate:22500,amt:22500,bill:'Feb 2026'},
+];
+
+// Live schedule data — starts with the April/May data from the files
+let schedData = [
+  {driver:'ROVIC',date:'2026-04-20',status:'P',site:'Daiichi Tanauan'},
+  {driver:'ROVIC',date:'2026-04-21',status:'P',site:'Daiichi Tanauan'},
+  {driver:'ROVIC',date:'2026-04-22',status:'P',site:'Daiichi Tanauan'},
+  {driver:'ROVIC',date:'2026-04-23',status:'P',site:'Daiichi Tanauan'},
+  {driver:'ROVIC',date:'2026-04-24',status:'P',site:'Daiichi Tanauan'},
+  {driver:'ROVIC',date:'2026-04-25',status:'P',site:'Daiichi Tanauan'},
+  {driver:'GLEN', date:'2026-04-22',status:'P',site:'Magalang Rebisco'},
+  {driver:'GLEN', date:'2026-04-23',status:'A',site:'n/a'},
+  {driver:'GLEN', date:'2026-04-24',status:'P',site:'Premium Umingan'},
+  {driver:'GLEN', date:'2026-04-25',status:'P',site:'Magalang Rebisco'},
+  {driver:'GLEN', date:'2026-04-27',status:'P',site:'Premium Umingan'},
+  {driver:'ROVIC',date:'2026-05-04',status:'A',site:'Absent'},
+  {driver:'ROVIC',date:'2026-05-05',status:'A',site:'Absent'},
+  {driver:'GLEN', date:'2026-05-05',status:'P',site:'Robinson Malolos'},
+  {driver:'GLEN', date:'2026-05-06',status:'P',site:'San Ildefonso'},
+  {driver:'GLEN', date:'2026-05-07',status:'P',site:'San Ildefonso'},
+];
+
+// ══════════ TAB NAV ══════════
+function goTab(id, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  el.classList.add('on');
+}
+
+// ══════════ CALC ══════════
+let vehType = 'boom';
+function setVeh(t,el){vehType=t;document.querySelectorAll('.veh-tab').forEach(e=>e.classList.remove('on'));el.classList.add('on');calcAll();}
+
+// sync global defaults into per-trip fields when settings change
+document.getElementById('dieselPrice').addEventListener('input',()=>{
+  document.getElementById('dieselActual').value=document.getElementById('dieselPrice').value;calcAll();flash();
+});
+document.getElementById('dieselBilledDefault').addEventListener('input',()=>{
+  document.getElementById('dieselBilled').value=document.getElementById('dieselBilledDefault').value;calcAll();flash();
+});
+document.querySelectorAll('.set-input').forEach(el=>el.addEventListener('input',()=>{calcAll();flash();}));
+document.querySelectorAll('#distKm,#tollAmt,#numTrips,#daysOnSite,#rentalRate,#customSite,#dieselActual,#dieselBilled').forEach(el=>el.addEventListener('input',()=>{calcAll();flash();}));
+
+function flash(){const f=document.getElementById('savedFlash');f.classList.add('on');clearTimeout(flash._t);flash._t=setTimeout(()=>f.classList.remove('on'),1400);}
+function onDestChange(){const v=document.getElementById('destSelect').value;if(!v)return;const p=v.split('|');document.getElementById('tollAmt').value=parseFloat(p[1])||0;document.getElementById('distKm').value=parseFloat(p[2])||0;document.getElementById('customSite').value='';calcAll();}
+const pf=id=>parseFloat(document.getElementById(id).value)||0;
+const fmt=v=>'₱'+Math.round(v).toLocaleString('en-PH');
+const fmtN=v=>Math.round(v).toLocaleString('en-PH');
+function getEff(){if(vehType==='boom')return pf('boomEff');if(vehType==='lowbed')return pf('lowbedEff');return pf('truckEff');}
+
+function calcAll(){
+  // ── Inputs ──
+  const dieselActual = pf('dieselActual') || pf('dieselPrice');  // actual cost per liter
+  const dieselBilled = pf('dieselBilled') || dieselActual;       // price charged to project
+  const eff          = getEff();
+  const wage         = pf('driverWage');
+  const convoy       = vehType==='lowbed'?pf('convoyFee'):0;
+  const tgt          = pf('targetNI');
+  const dist         = pf('distKm');
+  const toll         = pf('tollAmt');
+  const trips        = Math.max(1,pf('numTrips'));
+  const days         = Math.max(1,pf('daysOnSite'));
+  const rental       = pf('rentalRate');
+
+  const destV  = document.getElementById('destSelect').value;
+  const custom = document.getElementById('customSite').value.trim();
+  const site   = custom||(destV?destV.split('|')[0]:'—');
+
+  // ── Calculations ──
+  const rdist        = dist * 2;
+  const liters       = eff > 0 ? rdist / eff : 0;
+
+  // A — what you BILL the project
+  const dieselBilledTotal = liters * dieselBilled * trips;   // diesel at billed price
+  const tollBilled        = toll * 2 * trips;                // toll passed through
+  const wageBilled        = wage * days;                     // wage passed through
+  const totalBilled       = rental + dieselBilledTotal + tollBilled + wageBilled;
+
+  // B — your actual COST
+  const dieselActualTotal = liters * dieselActual * trips;   // diesel at actual price
+  const tollActual        = toll * 2 * trips;                // same as billed
+  const wageActual        = wage * days;                     // same as billed
+  const opex              = dieselActualTotal + tollActual + wageActual + (convoy * trips);
+
+  // C — profit breakdown
+  const profitRental  = rental;                                            // fixed
+  const profitDiesel  = (dieselBilled - dieselActual) * liters * trips;   // markup profit
+  const passthrough   = tollBilled + wageBilled;                          // break-even items
+  const ni            = profitRental + profitDiesel;                      // total NI
+  const margin        = totalBilled > 0 ? (ni / totalBilled * 100) : 0;
+  const minRental     = Math.max(0, tgt - profitDiesel);                  // how much rental covers remaining target
+
+  // ── Update diesel markup note ──
+  const markupNote = document.getElementById('dieselMarkupNote');
+  const markup = dieselBilled - dieselActual;
+  if(markup > 0 && liters > 0){
+    markupNote.style.display='block';
+    document.getElementById('dieselMarkupVal').textContent   = '₱'+markup.toFixed(2);
+    document.getElementById('dieselLitersNote').textContent  = liters.toFixed(1);
+    document.getElementById('dieselMarkupTotal').textContent = fmt(markup*liters*trips);
+  } else {
+    markupNote.style.display='none';
+  }
+
+  // ── Site chip ──
+  document.getElementById('siteChip').textContent=site!=='—'?site:'Select site';
+
+  // ── Big total ──
+  const bigBox = document.getElementById('bigTotalBox');
+  const bigSub = document.getElementById('r_billed_sub');
+  document.getElementById('r_billed_big').textContent = fmtN(totalBilled);
+  bigSub.textContent = 'OPEX (your cost): '+fmt(opex)+'  ·  NI: '+fmt(ni);
+  bigSub.style.color = ni>=tgt?'var(--green)':ni>=0?'var(--yellow)':'var(--red)';
+  bigBox.style.borderLeftColor = ni>=tgt?'var(--green)':ni>=0?'var(--yellow)':'var(--red)';
+
+  // ── Section A: Charges to project ──
+  document.getElementById('r_rental_charge').textContent   = fmt(rental);
+  document.getElementById('r_diesel_billed').textContent   = fmt(dieselBilledTotal);
+  document.getElementById('r_diesel_billed_note').textContent = liters>0?'('+liters.toFixed(1)+'L × ₱'+dieselBilled+'/L)':'';
+  document.getElementById('r_toll_billed').textContent     = fmt(tollBilled);
+  document.getElementById('r_wage_billed').textContent     = fmt(wageBilled);
+  document.getElementById('r_total_billed').textContent    = fmt(totalBilled);
+
+  // ── Section B: Actual costs ──
+  document.getElementById('r_dist').textContent   = rdist>0?rdist.toFixed(0)+' km':'—';
+  document.getElementById('r_liters').textContent = liters>0?liters.toFixed(1)+' L':'—';
+  document.getElementById('r_diesel').textContent = fmt(dieselActualTotal);
+  document.getElementById('r_diesel_rate_note').textContent = liters>0?'('+liters.toFixed(1)+'L × ₱'+dieselActual+'/L)':'';
+  document.getElementById('r_toll').textContent   = fmt(tollActual);
+  document.getElementById('r_wage').textContent   = fmt(wageActual);
+  document.getElementById('r_convoy').textContent = convoy>0?fmt(convoy*trips):'₱0 (N/A)';
+  document.getElementById('r_opex_row').textContent = fmt(opex);
+
+  // ── Section C: Profit ──
+  document.getElementById('r_profit_rental').textContent = fmt(profitRental);
+  document.getElementById('r_profit_diesel').textContent = profitDiesel>0?fmt(profitDiesel):'₱0 (no markup)';
+  document.getElementById('r_passthrough').textContent   = fmt(passthrough)+' (break-even)';
+  const niEl = document.getElementById('r_ni');
+  niEl.textContent   = fmt(ni);
+  niEl.style.color   = ni>=tgt?'var(--green)':ni>=0?'var(--yellow)':'var(--red)';
+
+  // ── NI band ──
+  const band=document.getElementById('niBand'),nl=document.getElementById('niLabel'),nv=document.getElementById('r_ni_band');
+  if(rental>0||dieselBilled>0){
+    band.className='ni-band '+(ni>=tgt?'profit':ni>=0?'warn':'loss');
+    nl.textContent  = ni>=tgt?'✔ Profitable — target NI met':(ni>=0?'⚠ NI below target':'✘ Not profitable — raise rental or diesel markup');
+    nv.textContent  = fmt(ni)+'  ('+margin.toFixed(1)+'%)';
+  } else {
+    band.className='ni-band warn';
+    nl.textContent='Enter rental rate and diesel prices above';
+    nv.textContent='—';
+  }
+
+  document.getElementById('r_minrate').textContent = fmt(minRental);
+  document.getElementById('r_tgt').textContent     = fmt(tgt);
+  document.getElementById('r_margin').textContent  = totalBilled>0?margin.toFixed(1)+'%':'—';
+}
+
+// ══════════ TOLL TABLE ══════════
+// ══════════ STATIC TOLL TABLE (base: Pulilan, Class 3) ══════════
+const PULILAN_C3 = 571; // Pulilan Class 3 toll from Mindanao Ave
+function renderToll(f=''){
+  const body=document.getElementById('tollBody');body.innerHTML='';
+  const fl=f.toLowerCase();let i=0;
+  TOLL_DATA.forEach(r=>{
+    if(fl&&!r.dest.toLowerCase().includes(fl))return;i++;
+    // Toll from Pulilan = abs difference between Pulilan toll and destination toll
+    // Use TOLL_DATA toll values as-is (they are from Mindanao Ave), compute diff from Pulilan
+    const tollFromPulilan = Math.abs(r.toll - PULILAN_C3);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="mc" style="color:var(--text-dim)">${i}</td><td class="dc">${r.dest}</td><td class="bc">₱${r.toll.toLocaleString()}</td><td class="bc" style="color:var(--yellow)">₱${tollFromPulilan.toLocaleString()}</td><td class="mc">${r.km} km</td><td class="bc">₱${(r.toll*2).toLocaleString()}</td><td style="font-size:11px;color:var(--text-dim)">${r.note}</td>`;
+    tr.addEventListener('click',()=>{
+      document.getElementById('tollAmt').value=tollFromPulilan;
+      document.getElementById('distKm').value=r.km;
+      document.getElementById('customSite').value='';
+      document.getElementById('destSelect').value='';
+      document.querySelectorAll('#tollBody tr').forEach(x=>x.classList.remove('hl'));
+      tr.classList.add('hl'); calcAll();
+      goTab('pgCalc',document.querySelector('.tab'));
+    });
+    body.appendChild(tr);
+  });
+}
+function filterToll(){renderToll(document.getElementById('tollFilter').value);}
+
+// ══════════ INTERACTIVE TOLL CALCULATOR ══════════
+const TC_EXITS = [
+  {id:'mia',  name:'Mindanao Avenue',     km:0,   c1:0,    c2:0,    c3:0,    hw:'NLEX'},
+  {id:'bwk',  name:'Balintawak',          km:2,   c1:20,   c2:27,   c3:40,   hw:'NLEX'},
+  {id:'kar',  name:'Karuhatan',           km:8,   c1:45,   c2:61,   c3:135,  hw:'NLEX'},
+  {id:'val',  name:'Valenzuela',          km:13,  c1:67,   c2:90,   c3:202,  hw:'NLEX'},
+  {id:'mey',  name:'Meycauayan',          km:21,  c1:100,  c2:134,  c3:238,  hw:'NLEX'},
+  {id:'mar',  name:'Marilao',             km:27,  c1:100,  c2:134,  c3:238,  hw:'NLEX'},
+  {id:'cdv',  name:'Ciudad de Victoria',  km:31,  c1:116,  c2:155,  c3:271,  hw:'NLEX'},
+  {id:'boc',  name:'Bocaue',              km:36,  c1:127,  c2:170,  c3:297,  hw:'NLEX'},
+  {id:'tam',  name:'Tambubong',           km:40,  c1:133,  c2:178,  c3:311,  hw:'NLEX'},
+  {id:'bal',  name:'Balagtas',            km:47,  c1:164,  c2:220,  c3:384,  hw:'NLEX'},
+  {id:'str',  name:'Tabang (Sta. Rita)',  km:53,  c1:190,  c2:254,  c3:444,  hw:'NLEX'},
+  {id:'srit', name:'Sta. Rita',           km:58,  c1:199,  c2:266,  c3:465,  hw:'NLEX'},
+  {id:'pul',  name:'Pulilan',             km:65,  c1:245,  c2:327,  c3:571,  hw:'NLEX'},
+  {id:'ssm',  name:'San Simon',           km:81,  c1:323,  c2:432,  c3:753,  hw:'NLEX'},
+  {id:'sfex', name:'San Fernando',        km:93,  c1:382,  c2:510,  c3:891,  hw:'NLEX'},
+  {id:'mex',  name:'Mexico',              km:100, c1:430,  c2:574,  c3:1001, hw:'NLEX'},
+  {id:'ang',  name:'Angeles',             km:111, c1:486,  c2:649,  c3:1133, hw:'NLEX'},
+  {id:'dau',  name:'Dau',                 km:115, c1:500,  c2:668,  c3:1165, hw:'NLEX'},
+  {id:'sni',  name:'Sta. Ines',           km:123, c1:535,  c2:714,  c3:1247, hw:'NLEX'},
+  {id:'sctx', name:'Tipo / SFEX',         km:188, c1:1069, c2:1427, c3:2490, hw:'SCTEX'},
+  {id:'din',  name:'Dinalupihan',         km:168, c1:910,  c2:1214, c3:2121, hw:'SCTEX'},
+  {id:'flor', name:'Floridablanca',       km:151, c1:752,  c2:1003, c3:1752, hw:'SCTEX'},
+  {id:'por',  name:'Porac',               km:135, c1:636,  c2:849,  c3:1483, hw:'SCTEX'},
+  {id:'clks', name:'Clark South',         km:123, c1:550,  c2:734,  c3:1280, hw:'SCTEX'},
+  {id:'mab',  name:'Mabalacat',           km:121, c1:536,  c2:715,  c3:1247, hw:'SCTEX'},
+  {id:'clkn', name:'Clark North',         km:127, c1:571,  c2:762,  c3:1328, hw:'SCTEX'},
+  {id:'dol',  name:'Dolores',             km:129, c1:583,  c2:778,  c3:1358, hw:'SCTEX'},
+  {id:'bam',  name:'Bamban (New Clark)',  km:138, c1:639,  c2:852,  c3:1489, hw:'SCTEX'},
+  {id:'con',  name:'Concepcion',          km:145, c1:672,  c2:896,  c3:1563, hw:'SCTEX'},
+  {id:'smig', name:'San Miguel',          km:161, c1:791,  c2:1055, c3:1840, hw:'SCTEX'},
+  {id:'tar',  name:'Tarlac',              km:168, c1:831,  c2:1109, c3:1936, hw:'SCTEX'},
+  {id:'tan',  name:'Tanauan',             km:175, c1:665,  c2:887,  c3:2400, hw:'SLEX'},
+  {id:'cal',  name:'Calamba',             km:195, c1:732,  c2:976,  c3:2640, hw:'SLEX'},
+];
+
+let tcClass = 3;
+let tcLastResult = null;
+
+function tcPopulateSelects(){
+  const o=document.getElementById('tcOrigin');
+  const d=document.getElementById('tcDest');
+  const groups={};
+  TC_EXITS.forEach(e=>{if(!groups[e.hw])groups[e.hw]=[];groups[e.hw].push(e);});
+  [o,d].forEach(sel=>{
+    sel.innerHTML='<option value="">— Select —</option>';
+    Object.entries(groups).forEach(([hw,exits])=>{
+      const og=document.createElement('optgroup');
+      og.label=hw;
+      og.style.background='var(--surface3)';
+      exits.forEach(e=>{
+        const opt=document.createElement('option');
+        opt.value=e.id; opt.textContent=e.name;
+        og.appendChild(opt);
+      });
+      sel.appendChild(og);
+    });
+  });
+  // DEFAULT: Pulilan → Mindanao Avenue, Class 3
+  o.value='pul';
+  d.value='mia';
+}
+
+function tcSetClass(c,el){
+  tcClass=c;
+  document.querySelectorAll('.tc-veh').forEach(e=>e.classList.remove('on'));
+  el.classList.add('on');
+}
+
+function tcSwap(){
+  const o=document.getElementById('tcOrigin');
+  const d=document.getElementById('tcDest');
+  const tmp=o.value; o.value=d.value; d.value=tmp;
+}
+
+function tcRouteChange(){}
+
+function tcCalculate(){
+  const oid=document.getElementById('tcOrigin').value;
+  const did=document.getElementById('tcDest').value;
+  const res=document.getElementById('tcResult');
+
+  if(!oid||!did){
+    res.innerHTML=`<div class="card" style="text-align:center;padding:32px;"><div style="font-size:13px;color:var(--text-dim);">⚠️ Please select both origin and destination.</div></div>`;
+    return;
+  }
+  if(oid===did){
+    res.innerHTML=`<div class="card" style="text-align:center;padding:32px;"><div style="font-size:13px;color:var(--text-dim);">⚠️ Origin and destination cannot be the same.</div></div>`;
+    return;
+  }
+
+  const oEx=TC_EXITS.find(e=>e.id===oid);
+  const dEx=TC_EXITS.find(e=>e.id===did);
+  const cKey='c'+tcClass;
+  const toll=Math.abs(dEx[cKey]-oEx[cKey]);
+  const km=Math.abs(dEx.km-oEx.km);
+  const roundTrip=toll*2;
+  const clabel=['','Class 1 — Cars','Class 2 — Buses','Class 3 — Trucks'][tcClass];
+
+  // Route stops between origin and dest
+  const minKm=Math.min(oEx.km,dEx.km), maxKm=Math.max(oEx.km,dEx.km);
+  const stops=TC_EXITS.filter(e=>e.km>=minKm&&e.km<=maxKm).sort((a,b)=>dEx.km>=oEx.km?a.km-b.km:b.km-a.km);
+
+  // Route track HTML
+  let routeHTML='';
+  stops.forEach((s,i)=>{
+    const isO=s.id===oid, isD=s.id===did;
+    const dotCls=isO?'tc-dot origin':isD?'tc-dot dest':'tc-dot';
+    const nameCls=isO?'tc-sname origin':isD?'tc-sname dest':'tc-sname';
+    routeHTML+=`<div class="tc-stop"><div class="${dotCls}"></div><div class="${nameCls}">${s.name.split('(')[0].split('/')[0].trim()}</div></div>`;
+    if(i<stops.length-1)routeHTML+=`<div class="tc-line"></div>`;
+  });
+
+  // Segment breakdown
+  let segHTML='';
+  for(let i=0;i<stops.length-1;i++){
+    const from=stops[i],to=stops[i+1];
+    const st=Math.abs(to[cKey]-from[cKey]);
+    const skm=Math.abs(to.km-from.km);
+    segHTML+=`<div class="tc-seg"><span class="ts-l">📍 ${from.name.split('(')[0].trim()} → ${to.name.split('(')[0].trim()}</span><span class="ts-r">₱${st.toLocaleString('en-PH')}</span></div>`;
+  }
+
+  // Distance info cards
+  const infoHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:14px 16px;">
+      <div style="background:var(--surface2);border-radius:6px;padding:10px 14px;border:1px solid var(--border);">
+        <div style="font-family:'DM Mono',monospace;font-size:18px;font-weight:500;color:var(--text);">${km} km</div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">Distance</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:6px;padding:10px 14px;border:1px solid var(--border);">
+        <div style="font-family:'DM Mono',monospace;font-size:18px;font-weight:500;color:var(--blue-lt);">₱${roundTrip.toLocaleString('en-PH')}</div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">Round Trip</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:6px;padding:10px 14px;border:1px solid var(--border);">
+        <div style="font-family:'DM Mono',monospace;font-size:18px;font-weight:500;color:var(--text);">${clabel.split(' — ')[0]}</div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">${clabel.split(' — ')[1]||''}</div>
+      </div>
+    </div>`;
+
+  res.innerHTML=`
+    <div class="card">
+      <div class="tc-total-band">
+        <div class="tt-lbl">Total Toll Fee</div>
+        <div class="tt-val"><span class="tt-peso">₱</span>${toll.toLocaleString('en-PH')}</div>
+        <div class="tt-sub">${oEx.name} → ${dEx.name} &nbsp;·&nbsp; ${clabel}</div>
+      </div>
+      ${infoHTML}
+      <div style="padding:0 16px 10px;">
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
+          <div style="font-size:10px;color:var(--text-dim);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;">Route</div>
+          <div class="tc-route-track">${routeHTML}</div>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);">
+        <div style="padding:8px 16px;font-size:10px;font-weight:600;letter-spacing:1px;color:var(--text-dim);text-transform:uppercase;background:var(--surface3);">Segment Breakdown</div>
+        ${segHTML}
+        <div class="tc-seg ts-total"><span class="ts-l">Total Toll Fee</span><span class="ts-r">₱${toll.toLocaleString('en-PH')}</span></div>
+        <div class="tc-seg"><span class="ts-l" style="color:var(--text-dim);font-size:12px;">↩ Round Trip</span><span class="ts-r" style="font-size:15px;">₱${roundTrip.toLocaleString('en-PH')}</span></div>
+        <div class="tc-seg"><span class="ts-l" style="color:var(--text-dim);font-size:11px;">⚡ Rates based on expressway.ph · 2026</span><span class="ts-r" style="font-size:11px;color:var(--text-dim);">NLEX/SCTEX</span></div>
+      </div>
+    </div>`;
+
+  // save last result for "use in calc" button
+  tcLastResult={toll, km, origin:oEx.name, dest:dEx.name, destId:did, origId:oid};
+  document.getElementById('tcUseBtn').style.display='block';
+}
+
+function tcUseInCalc(){
+  if(!tcLastResult)return;
+  document.getElementById('tollAmt').value=tcLastResult.toll;
+  document.getElementById('distKm').value=tcLastResult.km;
+  document.getElementById('customSite').value='';
+  // try to match dest in dropdown
+  const sel=document.getElementById('destSelect');
+  let matched=false;
+  for(let i=0;i<sel.options.length;i++){
+    const v=sel.options[i].value;
+    if(v&&v.split('|')[0].toLowerCase().includes(tcLastResult.dest.toLowerCase().split(' ')[0])){
+      sel.value=v; matched=true; break;
+    }
+  }
+  if(!matched) document.getElementById('customSite').value=tcLastResult.dest;
+  calcAll();
+  goTab('pgCalc',document.querySelector('.tab'));
+}
+
+// ══════════ LOG TABLE ══════════
+function renderLog(){
+  const body=document.getElementById('logBody');
+  LOG_DATA.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="mc" style="font-size:11px;color:var(--text-dim)">${r.stmt}</td><td class="mc" style="font-size:11px">${r.date}</td><td><span class="plate-chip">${r.plate}</span></td><td class="dc" style="white-space:normal;min-width:200px">${r.desc}</td><td class="bc">₱${r.rate.toLocaleString()}</td><td class="bc" style="font-size:14px">₱${r.amt.toLocaleString()}</td><td style="font-size:11px;color:var(--text-dim)">${r.bill}</td>`;
+    body.appendChild(tr);
+  });
+  const tot=document.createElement('tr');tot.className='gr';
+  tot.innerHTML=`<td colspan="5" style="text-align:right;font-size:11px;font-weight:600;color:var(--text-mid)">GRAND TOTAL</td><td class="gv">₱911,000</td><td></td>`;
+  body.appendChild(tot);
+}
+
+// ══════════ SCHEDULER ══════════
+let calYear=2026,calMonth=4; // 0-indexed month (4 = May)
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS=['SUN','MON','TUE','WED','THU','FRI','SAT'];
+let modalDate = '';
+let editingIdx = -1; // -1 = add mode, >=0 = edit mode
+
+function prevMonth(){calMonth--;if(calMonth<0){calMonth=11;calYear--;}renderCal();}
+function nextMonth(){calMonth++;if(calMonth>11){calMonth=0;calYear++;}renderCal();}
+
+function renderCal(){
+  document.getElementById('calMonthLabel').textContent=MONTHS[calMonth]+' '+calYear;
+  const grid=document.getElementById('calGrid');
+  const headers=Array.from(grid.querySelectorAll('.cal-header'));
+  grid.innerHTML='';
+  headers.forEach(h=>grid.appendChild(h));
+
+  const first=new Date(calYear,calMonth,1).getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const prevDays=new Date(calYear,calMonth,0).getDate();
+  const today=new Date();
+
+  for(let i=first-1;i>=0;i--){
+    const cell=document.createElement('div');
+    cell.className='cal-day other-month';
+    cell.innerHTML=`<div class="day-num">${prevDays-i}</div>`;
+    grid.appendChild(cell);
+  }
+  for(let d=1;d<=daysInMonth;d++){
+    const cell=document.createElement('div');
+    const dateStr=calYear+'-'+String(calMonth+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const dow=new Date(calYear,calMonth,d).getDay();
+    let cls='cal-day';
+    if(dow===0||dow===6)cls+=' weekend';
+    if(today.getFullYear()===calYear&&today.getMonth()===calMonth&&today.getDate()===d)cls+=' today';
+    cell.className=cls;
+    cell.innerHTML=`<div class="day-num">${d}</div>`;
+    // render events — clicking the event text opens EDIT, clicking blank area opens ADD
+    const dayEntries = schedData.map((e,i)=>({...e,origIdx:i})).filter(e=>e.date===dateStr);
+    dayEntries.forEach(e=>{
+      const ev=document.createElement('div');
+      const evCls=e.driver==='ROVIC'?'ev-rovic':e.driver==='GLEN'?'ev-glen':'ev-other';
+      ev.className='cal-event '+evCls;
+      ev.textContent=e.driver+(e.status!=='P'?' ('+e.status+')':'')+' — '+e.site;
+      ev.title='Click to edit';
+      ev.addEventListener('click',(evt)=>{evt.stopPropagation();openEditModal(e.origIdx);});
+      cell.appendChild(ev);
+    });
+    cell.addEventListener('click',()=>openModal(dateStr,d));
+    grid.appendChild(cell);
+  }
+  const total=first+daysInMonth;
+  const remaining=total%7===0?0:7-(total%7);
+  for(let i=1;i<=remaining;i++){
+    const cell=document.createElement('div');cell.className='cal-day other-month';
+    cell.innerHTML=`<div class="day-num">${i}</div>`;grid.appendChild(cell);
+  }
+  renderSchedList();
+}
+
+// ── OPEN ADD MODAL (click on blank calendar day) ──
+function openModal(dateStr, d){
+  editingIdx = -1;
+  modalDate = dateStr;
+  document.getElementById('modalTitle').textContent = 'Add Entry';
+  document.getElementById('modalSaveBtn').textContent = 'Save Entry';
+  document.getElementById('modalDateLabel').textContent = MONTHS[calMonth]+' '+d+', '+calYear;
+  document.getElementById('mDate').value = dateStr;
+  document.getElementById('mDriver').value = 'ROVIC';
+  document.getElementById('mStatus').value = 'P';
+  document.getElementById('mSite').value = '';
+  document.getElementById('dayModal').classList.add('on');
+}
+
+// ── OPEN EDIT MODAL ──
+function openEditModal(idx){
+  editingIdx = idx;
+  const r = schedData[idx];
+  document.getElementById('modalTitle').textContent = 'Edit Entry';
+  document.getElementById('modalSaveBtn').textContent = 'Update Entry';
+  document.getElementById('modalDateLabel').textContent = r.date;
+  document.getElementById('mDate').value = r.date;
+  document.getElementById('mDriver').value = r.driver;
+  document.getElementById('mStatus').value = r.status;
+  document.getElementById('mSite').value = (r.site === '—') ? '' : r.site;
+  document.getElementById('dayModal').classList.add('on');
+}
+
+function closeModal(){
+  document.getElementById('dayModal').classList.remove('on');
+  editingIdx = -1;
+}
+
+function saveModal(){
+  const driver = document.getElementById('mDriver').value;
+  const date   = document.getElementById('mDate').value;
+  const status = document.getElementById('mStatus').value;
+  const site   = document.getElementById('mSite').value.trim() || '—';
+  if(!date){alert('Please select a date.');return;}
+
+  if(editingIdx >= 0){
+    schedData[editingIdx] = {driver, date, status, site};
+  } else {
+    schedData.push({driver, date, status, site});
+  }
+
+  const d = new Date(date);
+  calYear = d.getFullYear(); calMonth = d.getMonth();
+  closeModal();
+  renderCal();
+  fbSaveSchedule();
+}
+
+function addSchedEntry(){
+  const driver = document.getElementById('fDriver').value;
+  const date   = document.getElementById('fDate').value;
+  const status = document.getElementById('fStatus').value;
+  const site   = document.getElementById('fSite').value.trim() || '—';
+  if(!date){alert('Please select a date.');return;}
+  schedData.push({driver, date, status, site});
+  const d=new Date(date); calYear=d.getFullYear(); calMonth=d.getMonth();
+  renderCal();
+  fbSaveSchedule();
+}
+
+function deleteEntry(i){
+  if(!confirm('Remove this schedule entry?')) return;
+  schedData.splice(i,1);
+  renderCal();
+  fbSaveSchedule();
+}
+
+function renderSchedList(){
+  const body = document.getElementById('schedListBody');
+  body.innerHTML = '';
+  if(schedData.length === 0){
+    body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:24px;font-size:13px;">No entries yet. Click any calendar day or use the form above to add one.</td></tr>`;
+    return;
+  }
+  const sorted = schedData
+    .map((r,i) => ({...r, origIdx:i}))
+    .sort((a,b) => a.date.localeCompare(b.date));
+
+  sorted.forEach(r => {
+    const tr = document.createElement('tr');
+    const dc = r.driver==='ROVIC'
+      ? `<span class="dchip dr">ROVIC</span>`
+      : r.driver==='GLEN'
+        ? `<span class="dchip dg">GLEN</span>`
+        : `<span class="dchip" style="background:rgba(210,153,34,.2);color:var(--yellow);border:1px solid rgba(210,153,34,.3)">${r.driver}</span>`;
+    const sc = r.status==='P'
+      ? `<span class="dchip sp">P</span>`
+      : r.status==='A'
+        ? `<span class="dchip sa">A</span>`
+        : `<span class="dchip" style="background:rgba(210,153,34,.15);color:var(--yellow);border:1px solid rgba(210,153,34,.3);font-family:'DM Mono',monospace;font-size:10px">${r.status}</span>`;
+    tr.innerHTML = `
+      <td>${dc}</td>
+      <td class="mc" style="font-size:12px;">${r.date}</td>
+      <td>${sc}</td>
+      <td class="dc" style="white-space:normal;">${r.site}</td>
+      <td style="white-space:nowrap;">
+        <button class="edit-btn" onclick="openEditModal(${r.origIdx})">✏ Edit</button>
+        <button class="del-btn" onclick="deleteEntry(${r.origIdx})">✕</button>
+      </td>`;
+    body.appendChild(tr);
+  });
+}
+
+// ══════════ REPORT ══════════
+function generateReport(){
+  const period=document.getElementById('rptPeriod').value||'—';
+  const prepBy=document.getElementById('rptPrepBy').value||'—';
+  const pos=document.getElementById('rptPos').value||'—';
+  const apprBy=document.getElementById('rptApprBy').value||'—';
+  const now=new Date().toLocaleDateString('en-PH',{year:'numeric',month:'long',day:'numeric'});
+
+  // Compute stats from LOG_DATA
+  const totalRev=LOG_DATA.reduce((s,r)=>s+r.amt,0);
+  const trips=LOG_DATA.length;
+  const avgTrip=Math.round(totalRev/trips);
+  const sites=[...new Set(LOG_DATA.map(r=>r.desc.split('(')[0].trim()))];
+
+  // Site summary
+  const siteSummary={};
+  LOG_DATA.forEach(r=>{
+    const s=r.desc.split('(')[0].trim();
+    if(!siteSummary[s])siteSummary[s]={trips:0,revenue:0};
+    siteSummary[s].trips++;siteSummary[s].revenue+=r.amt;
+  });
+
+  // Schedule summary
+  const schedThisMonth=schedData;
+  const rovicDays=schedData.filter(e=>e.driver==='ROVIC'&&e.status==='P').length;
+  const glenDays=schedData.filter(e=>e.driver==='GLEN'&&e.status==='P').length;
+
+  let siteRows='';
+  Object.entries(siteSummary).sort((a,b)=>b[1].revenue-a[1].revenue).forEach(([site,data])=>{
+    siteRows+=`<tr><td class="dc">${site}</td><td style="text-align:center">${data.trips}</td><td style="text-align:right;font-family:'DM Mono',monospace;color:var(--blue-lt)">₱${data.revenue.toLocaleString('en-PH')}</td><td style="text-align:right;font-family:'DM Mono',monospace;color:var(--text-dim)">₱${Math.round(data.revenue/data.trips).toLocaleString('en-PH')}</td></tr>`;
+  });
+
+  let schedRows='';
+  [...schedData].sort((a,b)=>a.date.localeCompare(b.date)).forEach(r=>{
+    const dc=r.driver==='ROVIC'?'#3b82f6':r.driver==='GLEN'?'#3fb950':'#d29922';
+    schedRows+=`<tr><td style="color:${dc};font-weight:600">${r.driver}</td><td class="mc" style="font-size:11px">${r.date}</td><td>${r.status}</td><td class="dc">${r.site}</td></tr>`;
+  });
+
+  document.getElementById('rptContent').innerHTML=`
+    <div class="rpt-header">
+      <div>
+        <div class="rpt-logo">BIGBEN GROUP<span>Equipment Maintenance & Rentals — Motorpool Division</span></div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:6px">#4 Dampol 1st, Pulilan, Bulacan</div>
+      </div>
+      <div class="rpt-meta">
+        <div><strong>Report Date:</strong> ${now}</div>
+        <div><strong>Prepared By:</strong> ${prepBy}</div>
+        <div><strong>Position:</strong> ${pos}</div>
+        <div><strong>Document Ref:</strong> BBG-EMR-${new Date().getFullYear()}-OPEX-001</div>
+      </div>
+    </div>
+    <div class="rpt-title">Wheeler Rentals — Income Report</div>
+    <div class="rpt-period">Reporting Period: ${period}</div>
+
+    <div class="rpt-kpi">
+      <div class="rpt-kpi-card"><div class="rpt-kpi-val yellow">₱${totalRev.toLocaleString('en-PH')}</div><div class="rpt-kpi-lbl">TOTAL REVENUE</div></div>
+      <div class="rpt-kpi-card"><div class="rpt-kpi-val">${trips}</div><div class="rpt-kpi-lbl">TOTAL TRIPS / TRANSACTIONS</div></div>
+      <div class="rpt-kpi-card"><div class="rpt-kpi-val green">₱${avgTrip.toLocaleString('en-PH')}</div><div class="rpt-kpi-lbl">AVERAGE REVENUE / TRIP</div></div>
+      <div class="rpt-kpi-card"><div class="rpt-kpi-val">${Object.keys(siteSummary).length}</div><div class="rpt-kpi-lbl">PROJECT SITES SERVED</div></div>
+    </div>
+
+    <div class="rpt-section-title">I. REVENUE BY PROJECT SITE</div>
+    <table>
+      <thead><tr><th>Project Site</th><th style="text-align:center">Trips</th><th style="text-align:right">Total Revenue</th><th style="text-align:right">Avg / Trip</th></tr></thead>
+      <tbody>${siteRows}</tbody>
+      <tfoot><tr style="background:var(--surface3)"><td style="font-weight:700;color:var(--text)">GRAND TOTAL</td><td style="text-align:center;font-weight:700;color:var(--text)">${trips}</td><td style="text-align:right;font-weight:700;color:var(--blue-lt);font-family:'DM Mono',monospace">₱${totalRev.toLocaleString('en-PH')}</td><td style="text-align:right;color:var(--text-dim);font-family:'DM Mono',monospace">₱${avgTrip.toLocaleString('en-PH')}</td></tr></tfoot>
+    </table>
+
+    <div class="rpt-section-title">II. DRIVER ATTENDANCE SUMMARY</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px">
+      <div class="rpt-kpi-card"><div class="rpt-kpi-val" style="color:var(--blue-lt)">${rovicDays}</div><div class="rpt-kpi-lbl">ROVIC — Days Present</div></div>
+      <div class="rpt-kpi-card"><div class="rpt-kpi-val green">${glenDays}</div><div class="rpt-kpi-lbl">GLEN — Days Present</div></div>
+      <div class="rpt-kpi-card"><div class="rpt-kpi-val">${schedData.length}</div><div class="rpt-kpi-lbl">Total Schedule Entries</div></div>
+    </div>
+    <table>
+      <thead><tr><th>Driver</th><th>Date</th><th>Status</th><th>Project Site / Remarks</th></tr></thead>
+      <tbody>${schedRows||'<tr><td colspan="4" style="text-align:center;color:var(--text-dim)">No schedule entries yet</td></tr>'}</tbody>
+    </table>
+
+    <div class="rpt-section-title">III. TRANSACTION LOG</div>
+    <table>
+      <thead><tr><th>Stmt No.</th><th>Date</th><th>Plate</th><th>Description</th><th style="text-align:right">Amount</th></tr></thead>
+      <tbody>${LOG_DATA.map(r=>`<tr><td style="font-size:11px;color:var(--text-dim)">${r.stmt}</td><td style="font-size:11px">${r.date}</td><td style="font-family:'DM Mono',monospace;font-size:11px">${r.plate}</td><td class="dc" style="white-space:normal;font-size:12px">${r.desc}</td><td style="text-align:right;font-family:'DM Mono',monospace;color:var(--blue-lt)">₱${r.amt.toLocaleString()}</td></tr>`).join('')}
+      <tr style="background:var(--surface3)"><td colspan="4" style="text-align:right;font-weight:700;font-size:12px;color:var(--text-mid)">GRAND TOTAL</td><td style="text-align:right;font-weight:700;color:var(--blue-lt);font-family:'DM Mono',monospace">₱${totalRev.toLocaleString('en-PH')}</td></tr></tbody>
+    </table>
+
+    <div class="rpt-footer">
+      <div>
+        <div style="margin-bottom:32px"></div>
+        <div class="sig-line">${prepBy}<br>${pos}</div>
+      </div>
+      <div style="text-align:center">
+        <div style="margin-bottom:32px"></div>
+        <div class="sig-line">${apprBy}<br>Maintenance Head / Approver</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:10px;color:var(--text-dim)">Generated: ${now}</div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:4px">Bigben Group EMR OPEX Dashboard v2.0</div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:2px">BBG-EMR-${new Date().getFullYear()}-OPEX-001</div>
+      </div>
+    </div>
+  `;
+  document.getElementById('reportOutput').classList.add('show');
+  document.getElementById('reportOutput').scrollIntoView({behavior:'smooth'});
+}
+
+// ══════════ UNIT RENTAL RATES ══════════
+let unitRates = [
+  {plate:'CAA 5316',  desc:'10-Wheeler Truck',         type:'Truck / Elf',  rateType:'Per Trip', rate:25000, site:'Daiichi Tanauan'},
+  {plate:'NEP 5320',  desc:'10-Wheeler Truck',         type:'Truck / Elf',  rateType:'Per Trip', rate:25000, site:'Daiichi Tanauan'},
+  {plate:'ABT 7289',  desc:'Service Vehicle',          type:'L300 / Van',   rateType:'Per Trip', rate:7000,  site:'Charge sa Office'},
+  {plate:'WNQ 359',   desc:'Service Vehicle',          type:'L300 / Van',   rateType:'Per Trip', rate:6000,  site:'Charge sa Office'},
+  {plate:'ZNX 635',   desc:'Delivery Truck',           type:'Truck / Elf',  rateType:'Per Trip', rate:4000,  site:'Robinson Malolos'},
+  {plate:'WNQ 329',   desc:'Service Vehicle',          type:'L300 / Van',   rateType:'Per Trip', rate:7000,  site:'Charge sa Office'},
+  {plate:'SINO #19',  desc:'Isuzu Elf',                type:'Truck / Elf',  rateType:'Monthly',  rate:45000, site:'Foster Crates Staging'},
+  {plate:'RLK 239',   desc:'Isuzu Elf',                type:'Truck / Elf',  rateType:'Monthly',  rate:30000, site:'Feedmix Access RD Ph 5'},
+  {plate:'75 KVA #01',desc:'75 KVA Generator',        type:'Generator',    rateType:'Monthly',  rate:30000, site:'Premium Pulilan'},
+  {plate:'NIC 1049',  desc:'Isuzu Elf (BBC Farm)',     type:'Truck / Elf',  rateType:'Monthly',  rate:45000, site:'BBC Farm'},
+  {plate:'NIL 4772',  desc:'Isuzu Elf (Asphalt)',      type:'Truck / Elf',  rateType:'Monthly',  rate:45000, site:'Asphalt'},
+  {plate:'NGK 6320',  desc:'Isuzu Elf',                type:'Truck / Elf',  rateType:'Monthly',  rate:45000, site:'Robinson Malolos'},
+  {plate:'DAK 1674',  desc:'Isuzu Elf',                type:'Truck / Elf',  rateType:'Monthly',  rate:30000, site:'Magalang Rebisco'},
+  {plate:'75 KVA #02',desc:'75 KVA Generator',        type:'Generator',    rateType:'Monthly',  rate:30000, site:'Magalang Rebisco'},
+  {plate:'NKF 2372',  desc:'Isuzu Elf',                type:'Truck / Elf',  rateType:'Monthly',  rate:45000, site:'Premium Umingan'},
+  {plate:'GAO 9543',  desc:'Service Vehicle',          type:'L300 / Van',   rateType:'Monthly',  rate:30000, site:'Calamba 2E'},
+  {plate:'NKM 4592',  desc:'Isuzu Elf',                type:'Truck / Elf',  rateType:'Monthly',  rate:20000, site:'Calamba 2E'},
+  {plate:'CBD 4194',  desc:'Isuzu Elf',                type:'Truck / Elf',  rateType:'Monthly',  rate:45000, site:'Calamba 2E'},
+  {plate:'UIW 759',   desc:'Maintenance Vehicle',      type:'Truck / Elf',  rateType:'Monthly',  rate:35000, site:'Maintenance'},
+  {plate:'CBL 7623',  desc:'Maintenance Vehicle',      type:'Truck / Elf',  rateType:'Monthly',  rate:35000, site:'Maintenance'},
+  {plate:'CBK 8074',  desc:'Maintenance Vehicle',      type:'Truck / Elf',  rateType:'Monthly',  rate:45000, site:'Maintenance'},
+  {plate:'NIF 8943',  desc:'Isuzu Elf',                type:'Truck / Elf',  rateType:'Monthly',  rate:45000, site:'Calamba 3B'},
+  {plate:'CBE 2026',  desc:'Service Vehicle',          type:'L300 / Van',   rateType:'Monthly',  rate:30000, site:'Taytay'},
+];
+
+let editingRateIdx = -1;
+
+const TYPE_COLORS = {
+  'Boom Truck':   {bg:'rgba(59,130,246,.15)',  color:'var(--blue-lt)',  border:'rgba(59,130,246,.3)'},
+  'Truck / Elf':  {bg:'rgba(63,185,80,.15)',   color:'var(--green)',    border:'rgba(63,185,80,.3)'},
+  'Lowbed':       {bg:'rgba(210,153,34,.15)',  color:'var(--yellow)',   border:'rgba(210,153,34,.3)'},
+  'L300 / Van':   {bg:'rgba(224,136,74,.15)',  color:'#e0884a',         border:'rgba(224,136,74,.3)'},
+  'Generator':    {bg:'rgba(248,81,73,.15)',   color:'var(--red)',      border:'rgba(248,81,73,.3)'},
+  'Other':        {bg:'rgba(139,148,158,.15)', color:'var(--text-dim)', border:'rgba(139,148,158,.3)'},
+};
+
+function typeChip(type){
+  const c = TYPE_COLORS[type] || TYPE_COLORS['Other'];
+  return `<span style="display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;background:${c.bg};color:${c.color};border:1px solid ${c.border}">${type}</span>`;
+}
+
+function rateTypeChip(rt){
+  const isMonthly = rt === 'Monthly';
+  const isDaily   = rt === 'Daily';
+  const bg    = isMonthly ? 'rgba(210,153,34,.15)' : isDaily ? 'rgba(91,155,213,.15)' : 'rgba(63,185,80,.15)';
+  const color = isMonthly ? 'var(--yellow)'         : isDaily ? 'var(--blue-lt)'       : 'var(--green)';
+  const bdr   = isMonthly ? 'rgba(210,153,34,.3)'   : isDaily ? 'rgba(91,155,213,.3)'  : 'rgba(63,185,80,.3)';
+  return `<span style="display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;background:${bg};color:${color};border:1px solid ${bdr}">${rt}</span>`;
+}
+
+function renderRates(filter=''){
+  const body = document.getElementById('rateBody');
+  body.innerHTML = '';
+  const f = filter.toLowerCase();
+  const filtered = unitRates.map((r,i)=>({...r,origIdx:i})).filter(r =>
+    !f || r.plate.toLowerCase().includes(f) || r.site.toLowerCase().includes(f) || r.desc.toLowerCase().includes(f) || r.type.toLowerCase().includes(f)
+  );
+  if(filtered.length === 0){
+    body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:24px;">No units found.</td></tr>`;
+    return;
+  }
+  filtered.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.style.cursor = 'pointer';
+    tr.title = 'Click row to use this rate in the calculator';
+    tr.innerHTML = `
+      <td><span class="plate-chip" style="font-size:12px;padding:2px 8px;">${r.plate}</span></td>
+      <td class="dc">${r.desc}</td>
+      <td>${typeChip(r.type)}</td>
+      <td>${rateTypeChip(r.rateType)}</td>
+      <td class="bc" style="font-size:15px;font-weight:500;">₱${r.rate.toLocaleString('en-PH')}</td>
+      <td style="color:var(--text-dim);font-size:12px;">${r.site}</td>
+      <td style="white-space:nowrap;">
+        <button class="edit-btn" onclick="event.stopPropagation();openEditRateModal(${r.origIdx})">✏ Edit</button>
+        <button class="del-btn" onclick="event.stopPropagation();deleteRate(${r.origIdx})">✕</button>
+      </td>`;
+    // click row → fill rental rate in calculator
+    tr.addEventListener('click', () => {
+      document.getElementById('rentalRate').value = r.rate;
+      calcAll();
+      // flash the rental rate field
+      const field = document.getElementById('rentalRate');
+      field.style.borderColor = 'var(--green)';
+      field.style.background  = 'rgba(63,185,80,.08)';
+      setTimeout(() => { field.style.borderColor=''; field.style.background=''; }, 1200);
+      // scroll to calc
+      document.getElementById('pgCalc').scrollIntoView({behavior:'smooth', block:'start'});
+    });
+    body.appendChild(tr);
+  });
+}
+
+function filterUnits(){ renderRates(document.getElementById('unitFilter').value); }
+
+function openAddRateModal(){
+  editingRateIdx = -1;
+  document.getElementById('rateModalTitle').textContent = 'Add Unit Rate';
+  document.getElementById('rateModalSaveBtn').textContent = 'Save Unit';
+  document.getElementById('rmPlate').value = '';
+  document.getElementById('rmDesc').value = '';
+  document.getElementById('rmType').value = 'Truck / Elf';
+  document.getElementById('rmRateType').value = 'Per Trip';
+  document.getElementById('rmRate').value = '';
+  document.getElementById('rmSite').value = '';
+  document.getElementById('rateModal').classList.add('on');
+}
+
+function openEditRateModal(idx){
+  editingRateIdx = idx;
+  const r = unitRates[idx];
+  document.getElementById('rateModalTitle').textContent = 'Edit Unit Rate';
+  document.getElementById('rateModalSaveBtn').textContent = 'Update Unit';
+  document.getElementById('rmPlate').value   = r.plate;
+  document.getElementById('rmDesc').value    = r.desc;
+  document.getElementById('rmType').value    = r.type;
+  document.getElementById('rmRateType').value= r.rateType;
+  document.getElementById('rmRate').value    = r.rate;
+  document.getElementById('rmSite').value    = r.site;
+  document.getElementById('rateModal').classList.add('on');
+}
+
+function closeRateModal(){ document.getElementById('rateModal').classList.remove('on'); editingRateIdx=-1; }
+
+function saveRateModal(){
+  const plate    = document.getElementById('rmPlate').value.trim();
+  const desc     = document.getElementById('rmDesc').value.trim() || 'Unit';
+  const type     = document.getElementById('rmType').value;
+  const rateType = document.getElementById('rmRateType').value;
+  const rate     = parseFloat(document.getElementById('rmRate').value) || 0;
+  const site     = document.getElementById('rmSite').value.trim() || '—';
+  if(!plate){ alert('Please enter a plate number.'); return; }
+  if(!rate) { alert('Please enter a rate.'); return; }
+  const entry = {plate, desc, type, rateType, rate, site};
+  if(editingRateIdx >= 0){ unitRates[editingRateIdx] = entry; }
+  else { unitRates.push(entry); }
+  closeRateModal();
+  renderRates(document.getElementById('unitFilter').value);
+  fbSaveRates();
+}
+
+function deleteRate(idx){
+  if(!confirm('Remove this unit rate entry?')) return;
+  unitRates.splice(idx,1);
+  renderRates(document.getElementById('unitFilter').value);
+  fbSaveRates();
+}
+document.getElementById('fDate').value=new Date().toISOString().split('T')[0];
+// Sync global defaults into per-trip diesel fields
+document.getElementById('dieselActual').value = document.getElementById('dieselPrice').value;
+document.getElementById('dieselBilled').value = document.getElementById('dieselBilledDefault').value;
+tcPopulateSelects();
+tcCalculate();
+renderRates();
+renderToll();
+renderLog();
+renderCal();
+calcAll();
+
+// ══════════════════════════════════════════════
+// FIREBASE + LOGIN + MULTI-USER LIVE SYNC
+// ══════════════════════════════════════════════
+const ADMIN_PASSWORD = 'EMR2026';
+let currentRole = null;
+let fbDb = null;
+let fbReady = false;
+
+function selectRole(role){
+  currentRole = role;
+  document.getElementById('roleAdmin').classList.toggle('on', role==='admin');
+  document.getElementById('roleViewer').classList.toggle('on', role==='viewer');
+  document.getElementById('loginPwWrap').style.display = role==='admin' ? 'block' : 'none';
+  document.getElementById('loginError').textContent = '';
+}
+
+function doLogin(){
+  const role = currentRole || 'viewer';
+  if(role === 'admin'){
+    const pw = document.getElementById('loginPw').value;
+    if(pw !== ADMIN_PASSWORD){
+      document.getElementById('loginError').textContent = '✗ Incorrect password. Try again.';
+      document.getElementById('loginPw').style.borderColor = 'var(--red)';
+      setTimeout(()=>{ document.getElementById('loginPw').style.borderColor=''; },1500);
+      return;
+    }
+  }
+  currentRole = role;
+  document.getElementById('loginOverlay').style.display = 'none';
+  document.getElementById('userBadge').style.display = 'flex';
+  document.getElementById('logoutBtn').style.display = 'block';
+  document.getElementById('userDot').className = 'ub-dot' + (role==='viewer' ? ' viewer' : '');
+  document.getElementById('userLabel').textContent = role==='admin' ? '🔐 Admin' : '👁 Viewer';
+  if(role==='viewer') document.getElementById('readonlyHint').style.display = 'block';
+  initFirebase();
+}
+
+function doLogout(){
+  currentRole = null;
+  if(fbDb){ try{ firebase.app().delete(); }catch(e){} fbDb=null; fbReady=false; }
+  document.getElementById('loginOverlay').style.display = 'flex';
+  document.getElementById('loginPw').value = '';
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('userBadge').style.display = 'none';
+  document.getElementById('logoutBtn').style.display = 'none';
+  document.getElementById('readonlyHint').style.display = 'none';
+  document.getElementById('syncPill').style.display = 'none';
+  selectRole('admin');
+}
+
+selectRole('admin');
+
+// ── FIREBASE INIT ──
+function initFirebase(){
+  try {
+    const FB_CONFIG = {
+      apiKey:            "AIzaSyA96ozsfG_3-eblWhBpICNKuEwaCNof1rQ",
+      authDomain:        "bigben-emr-opex.firebaseapp.com",
+      databaseURL:       "https://bigben-emr-opex-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId:         "bigben-emr-opex",
+      storageBucket:     "bigben-emr-opex.firebasestorage.app",
+      messagingSenderId: "1353007570",
+      appId:             "1:1353007570:web:399462b05d9db958f9480b",
+      measurementId:     "G-TYR5KNZEPD"
+    };
+    if(!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+    fbDb = firebase.database();
+    fbReady = true;
+    showSync('syncing');
+    listenAll();
+  } catch(e){
+    console.warn('Firebase unavailable:', e.message);
+    showSync('offline');
+  }
+}
+
+function showSync(state){
+  const p = document.getElementById('syncPill');
+  p.style.display = 'inline-flex';
+  p.className = 'sync-pill ' + state;
+  p.textContent = state==='syncing' ? '⟳ Syncing…' : state==='synced' ? '✔ Live' : '⚠ Offline';
+}
+
+// write guard — viewers cannot push changes
+function fbSet(path, val){
+  if(!fbReady || currentRole!=='admin') return;
+  showSync('syncing');
+  fbDb.ref(path).set(val)
+    .then(()=>showSync('synced'))
+    .catch(()=>showSync('offline'));
+}
+
+// ── REAL-TIME LISTENERS ──
+let _fbIgnoreSettings=false, _fbIgnoreSched=false, _fbIgnoreRates=false;
+
+function listenAll(){
+  // Settings
+  fbDb.ref('settings').on('value', snap=>{
+    const d=snap.val(); if(!d) return;
+    _fbIgnoreSettings=true;
+    const map={dieselPrice:'dieselPrice',dieselBilledDefault:'dieselBilledDefault',boomEff:'boomEff',truckEff:'truckEff',lowbedEff:'lowbedEff',driverWage:'driverWage',convoyFee:'convoyFee',targetNI:'targetNI'};
+    Object.entries(map).forEach(([k,id])=>{ if(d[k]!=null) document.getElementById(id).value=d[k]; });
+    document.getElementById('dieselActual').value = d.dieselPrice||67;
+    document.getElementById('dieselBilled').value = d.dieselBilledDefault||75;
+    calcAll(); _fbIgnoreSettings=false; showSync('synced');
+  });
+
+  // Schedule
+  fbDb.ref('schedule').on('value', snap=>{
+    const d=snap.val(); if(!d) return;
+    _fbIgnoreSched=true;
+    schedData = Array.isArray(d) ? d.filter(Boolean) : Object.values(d).filter(Boolean);
+    renderCal(); _fbIgnoreSched=false; showSync('synced');
+  });
+
+  // Unit Rates
+  fbDb.ref('unitRates').on('value', snap=>{
+    const d=snap.val(); if(!d) return;
+    _fbIgnoreRates=true;
+    unitRates = Array.isArray(d) ? d.filter(Boolean) : Object.values(d).filter(Boolean);
+    renderRates(document.getElementById('unitFilter').value);
+    _fbIgnoreRates=false; showSync('synced');
+  });
+
+  // Activity Log listener (for future use)
+  // fbDb.ref('activityLog').limitToLast(50).on('value', snap=>{...});
+}
+
+// ── SAVE FUNCTIONS (called from existing mutation points) ──
+function fbSaveSettings(){
+  if(_fbIgnoreSettings||!fbReady||currentRole!=='admin') return;
+  fbSet('settings',{
+    dieselPrice:         pf('dieselPrice'),
+    dieselBilledDefault: pf('dieselBilledDefault'),
+    boomEff:             pf('boomEff'),
+    truckEff:            pf('truckEff'),
+    lowbedEff:           pf('lowbedEff'),
+    driverWage:          pf('driverWage'),
+    convoyFee:           pf('convoyFee'),
+    targetNI:            pf('targetNI'),
+  });
+}
+function fbSaveSchedule(){
+  if(_fbIgnoreSched||!fbReady||currentRole!=='admin') return;
+  fbSet('schedule', schedData);
+}
+function fbSaveRates(){
+  if(_fbIgnoreRates||!fbReady||currentRole!=='admin') return;
+  fbSet('unitRates', unitRates);
+}
+
+// ── HOOK: save settings on any settings input change ──
+document.querySelectorAll('.set-input').forEach(el=>{
+  el.addEventListener('change', ()=>fbSaveSettings());
+});
+</script>
+</body>
+</html>
